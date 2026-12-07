@@ -251,12 +251,19 @@ def find_uncalled_functions(
 
 def delete_repository_graph(client: Neo4jClient, repository_id: str) -> None:
     """Detach and delete all nodes and relationships belonging to repository_id."""
-    cypher = """
-    MATCH (r:Repository {id: $repo_id})
-    OPTIONAL MATCH (n:Entity {repository_id: $repo_id})
-    DETACH DELETE n, r
+    # Delete all entities and relationships tagged with repository_id
+    cypher_entities = """
+    MATCH (n {repository_id: $repo_id})
+    DETACH DELETE n
     """
-    client.execute_write(cypher, {"repo_id": repository_id})
+    client.execute_write(cypher_entities, {"repo_id": repository_id})
+
+    # Delete the root repository node itself if present
+    cypher_repo = """
+    MATCH (r:Repository {id: $repo_id})
+    DETACH DELETE r
+    """
+    client.execute_write(cypher_repo, {"repo_id": repository_id})
 
 
 def find_entities(

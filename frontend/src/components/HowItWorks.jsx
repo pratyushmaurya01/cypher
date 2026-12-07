@@ -43,7 +43,7 @@ const steps = [
 
 export const HowItWorks = () => {
   return (
-    <section id="how-it-works" className="py-20 md:py-28 bg-slate-50/70 dark:bg-[#070b12] border-y border-slate-200/80 dark:border-white/5 relative">
+    <section id="how-it-works" className="py-20 md:py-28 bg-slate-50/70 dark:bg-black border-y border-slate-200/80 dark:border-white/5 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
@@ -67,7 +67,7 @@ export const HowItWorks = () => {
             return (
               <div 
                 key={idx}
-                className="relative flex flex-col p-6 rounded-2xl bg-white dark:bg-[#0d121f] border border-slate-200/90 dark:border-white/10 shadow-sm hover:shadow-md transition-all group"
+                className="relative flex flex-col p-6 rounded-2xl bg-white dark:bg-[#1a1a1a] border border-slate-200/90 dark:border-white/10 shadow-sm hover:shadow-md transition-all group"
               >
                 {/* Step indicator */}
                 <div className="flex items-center justify-between mb-4">

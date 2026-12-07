@@ -11,7 +11,7 @@ import {
   Code
 } from 'lucide-react';
 
-export const Hero = () => {
+export const Hero = ({ onOpenChat }) => {
   return (
     <section className="relative pt-12 pb-24 md:pt-20 md:pb-32 overflow-hidden">
       {/* Background radial gradient glow */}
@@ -44,13 +44,13 @@ export const Hero = () => {
 
             {/* CTA Buttons */}
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
-              <a
-                href="#how-it-works"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 shadow-lg shadow-indigo-600/25 transition-all text-sm"
+              <button
+                onClick={onOpenChat}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 shadow-lg shadow-indigo-600/25 transition-all text-sm cursor-pointer"
               >
-                Explore Cypher
+                Launch Chat Workspace
                 <ArrowRight className="w-4 h-4" />
-              </a>
+              </button>
 
               <a
                 href="#features"

@@ -77,4 +77,5 @@ class UserResponse(BaseModel):
     id: int
     email: str
     is_active: bool
+    is_superuser: bool = False
     created_at: datetime

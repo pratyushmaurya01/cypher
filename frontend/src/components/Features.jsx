@@ -79,7 +79,7 @@ export const Features = () => {
             return (
               <div 
                 key={idx}
-                className="group relative p-7 rounded-2xl bg-white dark:bg-[#0c101a] border border-slate-200 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 shadow-sm hover:shadow-xl dark:shadow-none hover:-translate-y-1 transition-all duration-300"
+                className="group relative p-7 rounded-2xl bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 shadow-sm hover:shadow-xl dark:shadow-none hover:-translate-y-1 transition-all duration-300"
               >
                 {/* Top card row: icon and tag */}
                 <div className="flex items-center justify-between mb-5">

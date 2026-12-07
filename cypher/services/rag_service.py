@@ -223,6 +223,7 @@ class RAGService:
             question=question,
             intent=intent,
             answer=final_state.get("final_answer", ""),
+            blocks=final_state.get("blocks", []),
             sources=final_state.get("citations", []),
             retrieval_diagnostics=diagnostics,
         )

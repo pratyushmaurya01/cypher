@@ -6,7 +6,7 @@ import {
   Sparkles 
 } from 'lucide-react';
 
-export const CtaAndFooter = () => {
+export const CtaAndFooter = ({ onOpenChat }) => {
   return (
     <>
       {/* Final Call to Action Section */}
@@ -30,13 +30,13 @@ export const CtaAndFooter = () => {
             </p>
 
             <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <a
-                href="#features"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-slate-900 bg-white hover:bg-slate-100 shadow-lg active:scale-95 transition-all text-sm"
+              <button
+                onClick={onOpenChat}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-slate-900 bg-white hover:bg-slate-100 shadow-lg active:scale-95 transition-all text-sm cursor-pointer"
               >
                 Launch Cypher Dashboard
                 <ArrowRight className="w-4 h-4" />
-              </a>
+              </button>
 
               <a
                 href="https://github.com"
@@ -61,7 +61,7 @@ export const CtaAndFooter = () => {
       </section>
 
       {/* Professional Footer */}
-      <footer className="border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#06080d] py-12 transition-colors">
+      <footer className="border-t border-slate-200 dark:border-white/10 bg-white dark:bg-black py-12 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">

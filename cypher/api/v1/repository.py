@@ -395,13 +395,16 @@ async def upload_and_analyze(
     summary="List all repositories owned by the current user",
 )
 def list_my_repositories(
-    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
 ) -> List[RepositoryListItem]:
-    """Retrieve all repositories owned by the currently authenticated user."""
+    """Retrieve all repositories owned by the currently authenticated user (or fallback dev user)."""
+    settings = get_settings()
+    owner = current_user or _get_or_create_default_dev_user(db)
+    
     repos = (
         db.query(RepositoryMetadata)
-        .filter(RepositoryMetadata.owner_id == current_user.id)
+        .filter(RepositoryMetadata.owner_id == owner.id)
         .order_by(RepositoryMetadata.created_at.desc())
         .all()
     )
@@ -765,11 +768,12 @@ def get_repository_details(
 def delete_repository(
     request: Request,
     repository_id: str,
-    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
 ) -> dict[str, Any]:
     """Atomically remove a repository across PostgreSQL, Neo4j, and filesystem storage."""
-    repo = verify_repository_access(repository_id, current_user, db)
+    owner = current_user or _get_or_create_default_dev_user(db)
+    repo = verify_repository_access(repository_id, owner, db)
     owner_id = repo.owner_id
 
     # 1. Neo4j graph removal

@@ -178,13 +178,26 @@ def node_generate_answer(state: RAGState) -> dict[str, Any]:
 
     gemini = GeminiClient()
     if understanding and getattr(understanding, "intent", "") == "greeting":
-        answer = gemini.generate_answer(question, understanding, "")
+        result = gemini.generate_answer(question, understanding, "")
     elif not citations:
-        answer = (
+        msg = (
             "No relevant code could be retrieved from the repository snapshot. "
             "Ensure the repository has been analyzed and files exist on disk."
         )
+        result = {
+            "final_answer": msg,
+            "blocks": [{"type": "markdown", "content": msg}],
+        }
     else:
-        answer = gemini.generate_answer(question, understanding, context_str)
+        result = gemini.generate_answer(question, understanding, context_str, citations=citations)
 
-    return {"final_answer": answer}
+    if isinstance(result, str):
+        return {
+            "final_answer": result,
+            "blocks": [{"type": "markdown", "content": result}],
+        }
+
+    return {
+        "final_answer": result.get("final_answer", ""),
+        "blocks": result.get("blocks", []),
+    }
