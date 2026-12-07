@@ -14,13 +14,14 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pathlib import Path
 
 from cypher.api.routes import api_router
+from cypher.api.v1 import health as health_api
 from cypher.config import get_settings
 from cypher.db.session import init_db
 from cypher.graph.neo4j_client import Neo4jClient, Neo4jConfig
@@ -100,6 +101,11 @@ def create_app() -> FastAPI:
 
     # Mount all API routes under /api/v1
     app.include_router(api_router, prefix="/api/v1")
+
+    # Root-level health alias for load balancers / monitors that probe /health.
+    @app.get("/health", include_in_schema=False)
+    def root_health(request: Request):
+        return health_api.health_check(request)
 
     # Serve static UI files and root index.html
     static_dir = Path(__file__).resolve().parent.parent / "static"

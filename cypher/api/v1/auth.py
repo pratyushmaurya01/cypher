@@ -12,7 +12,15 @@ from cypher.api.deps import get_current_user
 from cypher.core.security import create_access_token, hash_password, verify_password
 from cypher.db.models import User
 from cypher.db.session import get_db
-from cypher.schemas.auth import LoginRequest, Token, UserCreate, UserResponse
+from cypher.schemas.auth import (
+    ChangePasswordRequest,
+    LoginRequest,
+    MessageResponse,
+    Token,
+    UserCreate,
+    UserResponse,
+    UserUpdate,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -96,3 +104,60 @@ def get_current_user_profile(
 ) -> UserResponse:
     """Return profile details for the currently authenticated user."""
     return UserResponse.model_validate(current_user)
+
+
+@router.patch(
+    "/me",
+    response_model=UserResponse,
+    summary="Update the current user's profile",
+)
+def update_current_user_profile(
+    payload: UserUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> UserResponse:
+    """Update the authenticated user's email address.
+
+    The user ID is the JWT subject, so existing tokens remain valid after an
+    email change. Emails are normalised to lower case and must be unique.
+    """
+    if payload.email is not None:
+        normalized_email = payload.email.strip().lower()
+        existing = (
+            db.query(User)
+            .filter(User.email == normalized_email, User.id != current_user.id)
+            .first()
+        )
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A user with this email address already exists.",
+            )
+        current_user.email = normalized_email
+        db.commit()
+        db.refresh(current_user)
+
+    return UserResponse.model_validate(current_user)
+
+
+@router.post(
+    "/change-password",
+    response_model=MessageResponse,
+    summary="Change the current user's password",
+)
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> MessageResponse:
+    """Rotate the account password after verifying the current password."""
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The current password is incorrect.",
+        )
+
+    current_user.hashed_password = hash_password(payload.new_password)
+    db.commit()
+    logger.info("Password changed for user id=%d", current_user.id)
+    return MessageResponse(message="Password updated successfully.")

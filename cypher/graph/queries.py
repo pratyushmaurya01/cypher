@@ -86,9 +86,7 @@ ORDER BY file, line
 """
 
 REPOSITORY_OVERVIEW_QUERY = """
-MATCH (r:Repository)
-WHERE ($repository_id IS NULL OR r.id = $repository_id)
-WITH r
+MATCH (r:Repository {id: $repository_id})
 OPTIONAL MATCH (m:Module {repository_id: r.id})
 WITH r, count(DISTINCT m) AS total_modules
 OPTIONAL MATCH (c:Class {repository_id: r.id})
@@ -98,14 +96,91 @@ WITH r, total_modules, total_classes, count(DISTINCT f) AS total_functions
 OPTIONAL MATCH (x:ExternalDependency {repository_id: r.id})
 WITH r, total_modules, total_classes, total_functions, count(DISTINCT x) AS total_externals
 OPTIONAL MATCH ()-[rel:CALLS {repository_id: r.id}]->()
-WITH r, total_modules, total_classes, total_functions, total_externals, count(DISTINCT rel) AS total_calls
+WITH r, total_modules, total_classes, total_functions, total_externals,
+     count(DISTINCT rel) AS total_calls
 OPTIONAL MATCH ()-[route:ROUTES_TO {repository_id: r.id}]->()
+WITH r, total_modules, total_classes, total_functions, total_externals,
+     total_calls, count(DISTINCT route) AS total_routes
+OPTIONAL MATCH ()-[imp:IMPORTS {repository_id: r.id}]->()
+WITH r, total_modules, total_classes, total_functions, total_externals,
+     total_calls, total_routes, count(DISTINCT imp) AS total_imports
+OPTIONAL MATCH ()-[inh:INHERITS {repository_id: r.id}]->()
+WITH r, total_modules, total_classes, total_functions, total_externals,
+     total_calls, total_routes, total_imports, count(DISTINCT inh) AS total_inheritance
+OPTIONAL MATCH ()-[ins:INSTANTIATES {repository_id: r.id}]->()
+WITH r, total_modules, total_classes, total_functions, total_externals,
+     total_calls, total_routes, total_imports, total_inheritance,
+     count(DISTINCT ins) AS total_instantiations
+OPTIONAL MATCH (n:Entity {repository_id: r.id})
+WITH r, total_modules, total_classes, total_functions, total_externals,
+     total_calls, total_routes, total_imports, total_inheritance,
+     total_instantiations, count(DISTINCT n) AS entity_nodes
+OPTIONAL MATCH (a:Entity {repository_id: r.id})-[relationship]->(b:Entity {repository_id: r.id})
+WITH r, total_modules, total_classes, total_functions, total_externals,
+     total_calls, total_routes, total_imports, total_inheritance,
+     total_instantiations, entity_nodes, count(DISTINCT relationship) AS entity_relationships
 RETURN total_modules,
        total_classes,
        total_functions,
        total_externals,
        total_calls,
-       count(DISTINCT route) AS total_routes
+       total_routes,
+       total_imports,
+       total_inheritance,
+       total_instantiations,
+       entity_nodes + 1 AS total_nodes,
+       entity_relationships AS total_relationships,
+       coalesce(r.files_count, 0) AS total_files
+"""
+
+GRAPH_NODES_QUERY = """
+MATCH (n:Entity {repository_id: $repository_id})
+WHERE n:Module OR n:Class OR n:Function OR n:ExternalDependency
+RETURN n.id AS id,
+       coalesce(n.name, '') AS name,
+       coalesce(n.qualified_name, '') AS qualified_name,
+       [lbl IN labels(n) WHERE lbl IN ['Module', 'Class', 'Function', 'ExternalDependency']][0] AS kind,
+       n.file_path AS file_path,
+       n.line AS line,
+       n.end_line AS end_line,
+       coalesce(n.is_external, false) AS is_external,
+       coalesce(n.is_method, false) AS is_method,
+       coalesce(n.docstring, '') AS docstring
+ORDER BY kind, qualified_name
+LIMIT $limit
+"""
+
+GRAPH_EDGES_QUERY = """
+MATCH (a:Entity {repository_id: $repository_id})-[r]->(b:Entity {repository_id: $repository_id})
+WHERE type(r) IN ['CALLS', 'IMPORTS', 'INHERITS', 'INSTANTIATES', 'ROUTES_TO', 'DEFINES', 'DEFINES_METHOD']
+RETURN r.id AS id,
+       a.id AS source,
+       b.id AS target,
+       type(r) AS type,
+       properties(r) AS properties
+ORDER BY type
+LIMIT $limit
+"""
+
+MODULE_IMPORT_CYCLES_QUERY = """
+MATCH (a:Module {repository_id: $repository_id})-[r:IMPORTS]->(b:Module {repository_id: $repository_id})
+WHERE a.id <> b.id
+RETURN DISTINCT a.qualified_name AS source,
+       b.qualified_name AS target
+ORDER BY source, target
+LIMIT $limit
+"""
+
+MODULE_IMPORT_EDGES_QUERY = """
+MATCH (a:Module {repository_id: $repository_id})-[r:IMPORTS]->(b:Module {repository_id: $repository_id})
+WHERE a.id <> b.id
+RETURN a.qualified_name AS source,
+       b.qualified_name AS target,
+       a.file_path AS source_file,
+       b.file_path AS target_file,
+       coalesce(r.confidence, 'high') AS confidence
+ORDER BY source, target
+LIMIT $limit
 """
 
 
@@ -308,3 +383,98 @@ def get_repository_overview(
         REPOSITORY_OVERVIEW_QUERY, {"repository_id": repository_id}
     )
     return res[0] if res else {}
+
+
+def get_graph_visualization(
+    client: Neo4jClient,
+    repository_id: str,
+    *,
+    node_limit: int = 1200,
+    edge_limit: int = 4000,
+) -> dict[str, Any]:
+    """Return nodes and edges for the interactive knowledge graph.
+
+    The limits are applied independently. Callers should treat the result as a
+    bounded, read-only projection of the graph rather than a full export.
+    """
+    nodes = client.execute_query(
+        GRAPH_NODES_QUERY,
+        {"repository_id": repository_id, "limit": node_limit},
+    )
+    edges = client.execute_query(
+        GRAPH_EDGES_QUERY,
+        {"repository_id": repository_id, "limit": edge_limit},
+    )
+    return {"nodes": nodes, "edges": edges}
+
+
+def find_module_import_edges(
+    client: Neo4jClient,
+    repository_id: str,
+    *,
+    limit: int = 10000,
+) -> list[dict[str, Any]]:
+    """Return internal module-to-module IMPORTS edges."""
+    return client.execute_query(
+        MODULE_IMPORT_EDGES_QUERY,
+        {"repository_id": repository_id, "limit": limit},
+    )
+
+
+def find_module_import_cycles(
+    client: Neo4jClient,
+    repository_id: str,
+    *,
+    max_cycles: int = 25,
+    limit: int = 10000,
+) -> tuple[list[list[str]], bool]:
+    """Detect import cycles between internal modules.
+
+    Returns a tuple of ``(cycles, truncated)`` where each cycle is a list of
+    qualified module names with the starting module repeated at the end.
+    """
+    edges = find_module_import_edges(client, repository_id, limit=limit)
+    adjacency: dict[str, list[str]] = {}
+    for edge in edges:
+        source = edge.get("source")
+        target = edge.get("target")
+        if not source or not target:
+            continue
+        adjacency.setdefault(source, []).append(target)
+        adjacency.setdefault(target, [])
+
+    cycles: list[list[str]] = []
+    seen: set[frozenset[str]] = set()
+    truncated = False
+
+    def _canonical_cycle(path: list[str]) -> frozenset[str]:
+        return frozenset(path[:-1])
+
+    def _walk(start: str, node: str, path: list[str], on_path: set[str], depth: int) -> None:
+        nonlocal truncated
+        if len(cycles) >= max_cycles:
+            truncated = True
+            return
+        for neighbour in adjacency.get(node, []):
+            if neighbour == start and len(path) >= 2:
+                key = _canonical_cycle(path + [start])
+                if key not in seen:
+                    seen.add(key)
+                    cycles.append(path + [start])
+                    if len(cycles) >= max_cycles:
+                        truncated = True
+                        return
+            elif neighbour not in on_path and depth < 12:
+                on_path.add(neighbour)
+                path.append(neighbour)
+                _walk(start, neighbour, path, on_path, depth + 1)
+                path.pop()
+                on_path.remove(neighbour)
+
+    for start in sorted(adjacency):
+        _walk(start, start, [start], {start}, 1)
+        if len(cycles) >= max_cycles:
+            break
+
+    return cycles, truncated
+

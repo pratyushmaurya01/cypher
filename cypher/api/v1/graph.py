@@ -26,6 +26,7 @@ from cypher.db.models import User
 from cypher.db.session import get_db
 from cypher.graph import queries
 from cypher.schemas.graph import (
+    CircularDependencies,
     ClassHierarchy,
     DeadCodeCandidate,
     EntityDetail,
@@ -33,6 +34,9 @@ from cypher.schemas.graph import (
     FileDependencies,
     FunctionCaller,
     FunctionDependency,
+    GraphEdge,
+    GraphNode,
+    GraphVisualization,
     ModuleDependencies,
     RepositoryOverview,
     RouteItem,
@@ -91,6 +95,12 @@ def get_overview(
         total_external_dependencies=row.get("total_externals", 0) or 0,
         total_calls=row.get("total_calls", 0) or 0,
         total_routes=row.get("total_routes", 0) or 0,
+        total_imports=row.get("total_imports", 0) or 0,
+        total_inheritance=row.get("total_inheritance", 0) or 0,
+        total_instantiations=row.get("total_instantiations", 0) or 0,
+        total_nodes=row.get("total_nodes", 0) or 0,
+        total_relationships=row.get("total_relationships", 0) or 0,
+        total_files=row.get("total_files", 0) or 0,
     )
 
 
@@ -281,6 +291,84 @@ def get_class_hierarchy(
 # ---------------------------------------------------------------------------
 # Dead-code candidates
 # ---------------------------------------------------------------------------
+
+@router.get(
+    "/visualization",
+    response_model=GraphVisualization,
+    summary="Bounded node/relationship projection for the graph explorer",
+)
+def get_graph_visualization(
+    request: Request,
+    repository_id: RepoId,
+    db: Annotated[Session, Depends(get_db)],
+    node_limit: Annotated[int, Query(ge=10, le=3000, description="Maximum nodes to return")] = 1200,
+    edge_limit: Annotated[int, Query(ge=10, le=8000, description="Maximum edges to return")] = 4000,
+    current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
+) -> GraphVisualization:
+    """Return a bounded projection of the repository knowledge graph.
+
+    This endpoint is read-only and scoped to the requested repository. It is
+    intended for visualisation, not for exports of arbitrarily large graphs.
+    """
+    check_graph_access(repository_id, db, current_user)
+    client = _neo4j(request)
+    try:
+        data = queries.get_graph_visualization(
+            client,
+            repository_id=repository_id,
+            node_limit=node_limit,
+            edge_limit=edge_limit,
+        )
+    except Exception as exc:
+        logger.error("Graph visualisation query failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Graph query failed.")
+
+    nodes = [GraphNode.model_validate(row) for row in data.get("nodes", [])]
+    edges = [GraphEdge.model_validate(row) for row in data.get("edges", [])]
+    node_ids = {node.id for node in nodes}
+    # Ensure edges never reference nodes outside the bounded node projection.
+    filtered_edges = [
+        edge for edge in edges if edge.source in node_ids and edge.target in node_ids
+    ]
+
+    return GraphVisualization(
+        repository_id=repository_id,
+        nodes=nodes,
+        edges=filtered_edges,
+        truncated=len(nodes) >= node_limit or len(edges) >= edge_limit,
+        node_limit=node_limit,
+        edge_limit=edge_limit,
+    )
+
+
+@router.get(
+    "/circular-dependencies",
+    response_model=CircularDependencies,
+    summary="Detect import cycles between internal modules",
+)
+def get_circular_dependencies(
+    request: Request,
+    repository_id: RepoId,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
+) -> CircularDependencies:
+    """Return import cycles detected from internal module IMPORTS edges."""
+    check_graph_access(repository_id, db, current_user)
+    client = _neo4j(request)
+    try:
+        cycles, truncated = queries.find_module_import_cycles(
+            client, repository_id=repository_id
+        )
+    except Exception as exc:
+        logger.error("Circular dependency query failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Graph query failed.")
+
+    return CircularDependencies(
+        repository_id=repository_id,
+        cycles=cycles,
+        truncated=truncated,
+    )
+
 
 @router.get(
     "/dead-code",

@@ -13,14 +13,16 @@ GET /api/v1/repository/{repository_id}
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import io
 import logging
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, List
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from cypher.api.deps import (
@@ -33,10 +35,20 @@ from cypher.core.security import hash_password
 from cypher.db.models import RepositoryMetadata, User
 from cypher.db.session import get_db
 from cypher.schemas.repository import (
+    AnalysisReport,
     AnalysisResponse,
     AnalysisSummary,
     IngestionSummary,
+    ParsingFailureItem,
+    ReportDeadCodeItem,
+    ReportIssue,
+    ReportRouteItem,
+    ReportTotals,
+    RepositoryFileItem,
+    RepositoryFilesResponse,
     RepositoryListItem,
+    SnapshotItem,
+    SnapshotListResponse,
     UploadResponse,
 )
 from cypher.services.analysis_service import (
@@ -79,6 +91,98 @@ def _get_or_create_default_dev_user(db: Session) -> User:
     return user
 
 
+_SKIP_DIRS = {
+    ".git",
+    ".hg",
+    ".svn",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "node_modules",
+    "site-packages",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".tox",
+    "build",
+    "dist",
+}
+
+
+def _resolve_snapshot_directory(repo: RepositoryMetadata) -> Path:
+    """Resolve the on-disk snapshot for a repository or raise a 404."""
+    if repo.storage_path and Path(repo.storage_path).exists():
+        return Path(repo.storage_path)
+
+    from cypher.services.source_code_service import SourceCodeService
+
+    snapshot = SourceCodeService().get_snapshot_path(repo.owner_id, repo.repository_id)
+    if snapshot.exists():
+        return snapshot
+
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"Source snapshot for repository '{repo.repository_id}' is not available.",
+    )
+
+
+def _iter_python_files(root: Path, *, max_files: int = 5000) -> list[Path]:
+    """Return Python files under ``root`` while skipping dependency folders."""
+    results: list[Path] = []
+    for path in sorted(root.rglob("*.py")):
+        if any(part in _SKIP_DIRS for part in path.parts):
+            continue
+        if not path.is_file():
+            continue
+        results.append(path)
+        if len(results) >= max_files:
+            break
+    return results
+
+
+def _module_name_for(relative_path: str) -> str:
+    """Convert ``pkg/mod.py`` to ``pkg.mod``."""
+    dotted = relative_path.replace("\\", "/")
+    if dotted.endswith(".py"):
+        dotted = dotted[:-3]
+    parts = [part for part in dotted.split("/") if part]
+    if parts and parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def _build_analysis_response(
+    *,
+    repository_id: str,
+    name: str,
+    result: dict,
+    message: str,
+) -> AnalysisResponse:
+    """Build the shared analysis response from a run_analysis result."""
+    analysis_stats = result.get("analysis", {})
+    ingestion_stats = result.get("ingestion", {})
+    return AnalysisResponse(
+        repository_id=repository_id,
+        name=name,
+        analysis=AnalysisSummary(
+            total_entities=analysis_stats.get("total_entities", 0),
+            entities_by_kind=analysis_stats.get("entities_by_kind", {}),
+            total_relationships=analysis_stats.get("total_relationships", 0),
+            relationships_by_type=analysis_stats.get("relationships_by_type", {}),
+            unresolved_calls=analysis_stats.get("unresolved_calls", 0),
+            external_calls=analysis_stats.get("external_calls", 0),
+            validation_errors=analysis_stats.get("validation_errors", 0),
+        ),
+        ingestion=IngestionSummary(
+            nodes_total=ingestion_stats.get("nodes_total", 0),
+            nodes_by_label=ingestion_stats.get("nodes_by_label", {}),
+            relationships_total=ingestion_stats.get("relationships_total", 0),
+            relationships_by_type=ingestion_stats.get("relationships_by_type", {}),
+        ),
+        message=message,
+    )
+
+
 @router.post(
     "/upload-and-analyze",
     response_model=AnalysisResponse,
@@ -89,6 +193,7 @@ async def upload_and_analyze(
     request: Request,
     file: UploadFile,
     db: Annotated[Session, Depends(get_db)],
+    name: Annotated[str | None, Form(description="Optional repository display name")] = None,
     current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
 ) -> AnalysisResponse:
     """Upload a ZIP file containing a Python project, analyze it, store the
@@ -162,6 +267,11 @@ async def upload_and_analyze(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="No Python files found inside the uploaded ZIP.",
             )
+
+        # Honour the optional display name from the multipart form. Without this
+        # every multi-root archive would be called "extracted" and collide.
+        if name and name.strip():
+            repo_name = name.strip()[:200]
 
         # Derive stable repository identity from owner and repo_name
         repo_id = f"repo_{hashlib.sha256(f'{owner.id}:{repo_name}'.encode('utf-8')).hexdigest()[:16]}"
@@ -271,27 +381,10 @@ async def upload_and_analyze(
                 repo_id, exc,
             )
 
-    analysis_stats = result["analysis"]
-    ingestion_stats = result["ingestion"]
-
-    return AnalysisResponse(
+    return _build_analysis_response(
         repository_id=repo_id,
         name=repo_name,
-        analysis=AnalysisSummary(
-            total_entities=analysis_stats.get("total_entities", 0),
-            entities_by_kind=analysis_stats.get("entities_by_kind", {}),
-            total_relationships=analysis_stats.get("total_relationships", 0),
-            relationships_by_type=analysis_stats.get("relationships_by_type", {}),
-            unresolved_calls=analysis_stats.get("unresolved_calls", 0),
-            external_calls=analysis_stats.get("external_calls", 0),
-            validation_errors=analysis_stats.get("validation_errors", 0),
-        ),
-        ingestion=IngestionSummary(
-            nodes_total=ingestion_stats.get("nodes_total", 0),
-            nodes_by_label=ingestion_stats.get("nodes_by_label", {}),
-            relationships_total=ingestion_stats.get("relationships_total", 0),
-            relationships_by_type=ingestion_stats.get("relationships_by_type", {}),
-        ),
+        result=result,
         message=f"Repository '{repo_name}' analyzed and stored successfully.",
     )
 
@@ -313,6 +406,340 @@ def list_my_repositories(
         .all()
     )
     return [RepositoryListItem.model_validate(r) for r in repos]
+
+
+@router.get(
+    "/{repository_id}/files",
+    response_model=RepositoryFilesResponse,
+    summary="List Python files stored in the repository snapshot",
+)
+def list_repository_files(
+    repository_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> RepositoryFilesResponse:
+    """Return Python files from the persistent snapshot for the code explorer."""
+    repo = verify_repository_access(repository_id, current_user, db)
+    snapshot_dir = _resolve_snapshot_directory(repo)
+    snapshot_root = snapshot_dir.resolve()
+
+    files: list[RepositoryFileItem] = []
+    for path in _iter_python_files(snapshot_root):
+        try:
+            relative = str(path.relative_to(snapshot_root)).replace("\\", "/")
+            raw = path.read_bytes()
+            total_lines = len(raw.decode("utf-8", errors="replace").splitlines())
+            files.append(
+                RepositoryFileItem(
+                    path=relative,
+                    module_name=_module_name_for(relative),
+                    size_bytes=path.stat().st_size,
+                    total_lines=total_lines,
+                )
+            )
+        except OSError:
+            continue
+
+    return RepositoryFilesResponse(
+        repository_id=repository_id,
+        files=files,
+        total=len(files),
+    )
+
+
+@router.get(
+    "/{repository_id}/snapshots",
+    response_model=SnapshotListResponse,
+    summary="List immutable snapshot versions for a repository",
+)
+def list_repository_snapshots(
+    repository_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> SnapshotListResponse:
+    """Inspect the versioned snapshot store on disk."""
+    repo = verify_repository_access(repository_id, current_user, db)
+    from cypher.services.source_code_service import SourceCodeService
+
+    service = SourceCodeService()
+    repo_base = (service.storage_dir / str(repo.owner_id) / repository_id).resolve()
+    snapshots_dir = repo_base / "snapshots"
+
+    snapshots: list[SnapshotItem] = []
+    if snapshots_dir.exists():
+        for directory in sorted(snapshots_dir.iterdir(), key=lambda p: p.name):
+            if not directory.is_dir() or not directory.name.startswith("v"):
+                continue
+            suffix = directory.name[1:]
+            if not suffix.isdigit():
+                continue
+            version = int(suffix)
+            py_files = _iter_python_files(directory, max_files=10000)
+            created_at = datetime.fromtimestamp(
+                directory.stat().st_mtime, tz=timezone.utc
+            )
+            snapshots.append(
+                SnapshotItem(
+                    version=version,
+                    created_at=created_at,
+                    file_count=len(py_files),
+                    is_current=version == repo.current_version,
+                )
+            )
+
+    return SnapshotListResponse(
+        repository_id=repository_id,
+        current_version=repo.current_version,
+        snapshots=snapshots,
+    )
+
+
+@router.post(
+    "/{repository_id}/reanalyze",
+    response_model=AnalysisResponse,
+    summary="Re-run static analysis on the stored snapshot",
+)
+def reanalyze_repository(
+    request: Request,
+    repository_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AnalysisResponse:
+    """Re-run AST analysis and graph ingestion for the current snapshot.
+
+    The existing graph projection for this repository is replaced atomically by
+    the ingestion pipeline. Snapshot files are never executed.
+    """
+    repo = verify_repository_access(repository_id, current_user, db)
+    snapshot_dir = _resolve_snapshot_directory(repo)
+    neo4j_client = _get_neo4j_client(request)
+    settings = get_settings()
+
+    try:
+        result = run_analysis(
+            snapshot_dir,
+            neo4j_client,
+            repository_id=repository_id,
+            clear_existing=True,
+        )
+    except Exception as exc:
+        logger.error("Re-analysis failed for '%s': %s", repository_id, exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(
+                "Re-analysis failed. Check server logs for details."
+                if not settings.is_development
+                else str(exc)
+            ),
+        )
+
+    repo.status = "analyzed"
+    db.commit()
+    db.refresh(repo)
+
+    if settings.rag_enabled:
+        try:
+            from cypher.services.rag_service import RAGService
+
+            RAGService().index_repository(
+                repository_id=repository_id,
+                owner_id=repo.owner_id,
+                snapshot_dir=snapshot_dir,
+            )
+        except Exception as exc:
+            logger.warning(
+                "RAG re-index failed for repo '%s' (non-fatal): %s",
+                repository_id,
+                exc,
+            )
+
+    return _build_analysis_response(
+        repository_id=repository_id,
+        name=repo.name,
+        result=result,
+        message=f"Repository '{repo.name}' re-analyzed successfully.",
+    )
+
+
+@router.get(
+    "/{repository_id}/report",
+    response_model=AnalysisReport,
+    summary="Generate an evidence-backed analysis report",
+)
+def get_repository_report(
+    request: Request,
+    repository_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AnalysisReport:
+    """Build a report from the snapshot and the current graph projection.
+
+    Parsing statistics are recomputed from the stored snapshot on demand. No
+    repository code is executed — only ``ast.parse`` is used.
+    """
+    repo = verify_repository_access(repository_id, current_user, db)
+    snapshot_dir = _resolve_snapshot_directory(repo)
+    neo4j_client = _get_neo4j_client(request)
+    from cypher.graph import queries
+
+    python_files = _iter_python_files(snapshot_dir)
+    parsed = 0
+    failures: list[ParsingFailureItem] = []
+    for path in python_files:
+        relative = str(path.relative_to(snapshot_dir.resolve())).replace("\\", "/")
+        try:
+            text = path.read_bytes().decode("utf-8", errors="replace")
+            ast.parse(text, filename=relative)
+            parsed += 1
+        except SyntaxError as exc:
+            failures.append(
+                ParsingFailureItem(
+                    file_path=relative,
+                    line=exc.lineno,
+                    message=exc.msg or "Syntax error",
+                )
+            )
+        except (OSError, ValueError) as exc:
+            failures.append(
+                ParsingFailureItem(
+                    file_path=relative,
+                    message=str(exc) or "Unable to read or parse file",
+                )
+            )
+
+    try:
+        overview = queries.get_repository_overview(
+            neo4j_client, repository_id=repository_id
+        )
+        route_rows = queries.find_all_routes(neo4j_client, repository_id=repository_id)
+        dead_rows = queries.find_uncalled_functions(
+            neo4j_client, repository_id=repository_id
+        )
+        cycles, cycles_truncated = queries.find_module_import_cycles(
+            neo4j_client, repository_id=repository_id
+        )
+    except Exception as exc:
+        logger.error("Report query failed for '%s': %s", repository_id, exc)
+        raise HTTPException(status_code=500, detail="Analysis report query failed.")
+
+    totals = ReportTotals(
+        files_total=len(python_files),
+        files_analyzed=parsed,
+        files_parsed=parsed,
+        parsing_failures=len(failures),
+        modules=overview.get("total_modules", 0) or 0,
+        classes=overview.get("total_classes", 0) or 0,
+        functions=overview.get("total_functions", 0) or 0,
+        imports=overview.get("total_imports", 0) or 0,
+        calls=overview.get("total_calls", 0) or 0,
+        inheritance=overview.get("total_inheritance", 0) or 0,
+        instantiations=overview.get("total_instantiations", 0) or 0,
+        api_routes=overview.get("total_routes", 0) or 0,
+        external_dependencies=overview.get("total_externals", 0) or 0,
+        graph_nodes=overview.get("total_nodes", 0) or 0,
+        graph_relationships=overview.get("total_relationships", 0) or 0,
+        circular_dependencies=len(cycles),
+        dead_code_candidates=len(dead_rows),
+    )
+
+    issues: list[ReportIssue] = []
+    if failures:
+        issues.append(
+            ReportIssue(
+                id="parsing-failures",
+                severity="high",
+                category="Parsing",
+                title=f"{len(failures)} file(s) failed to parse",
+                description=(
+                    "These files could not be parsed by Python's AST parser and "
+                    "their internal symbols are missing from the knowledge graph."
+                ),
+                count=len(failures),
+            )
+        )
+    if cycles:
+        issues.append(
+            ReportIssue(
+                id="circular-dependencies",
+                severity="high",
+                category="Architecture",
+                title=f"{len(cycles)} circular import cycle(s) detected",
+                description=(
+                    "Circular module imports can cause initialization failures and "
+                    "make the dependency graph harder to reason about."
+                ),
+                count=len(cycles),
+            )
+        )
+    if dead_rows:
+        issues.append(
+            ReportIssue(
+                id="dead-code",
+                severity="low",
+                category="Maintenance",
+                title=f"{len(dead_rows)} dead-code candidate(s)",
+                description=(
+                    "Functions with no incoming internal CALLS or ROUTES_TO edges. "
+                    "This is a static heuristic; dynamic call sites may exist."
+                ),
+                count=len(dead_rows),
+            )
+        )
+    if not route_rows:
+        issues.append(
+            ReportIssue(
+                id="no-routes",
+                severity="info",
+                category="API Surface",
+                title="No HTTP routes detected",
+                description=(
+                    "No FastAPI, Flask, or Django route handlers were resolved for "
+                    "this repository."
+                ),
+                count=0,
+            )
+        )
+
+    notes: list[str] = [
+        "Dead-code detection is a static heuristic and may miss dynamic call sites.",
+        "Dependency and call counts are derived from the current Neo4j graph projection.",
+        "Source files are parsed, never executed.",
+    ]
+    if cycles_truncated:
+        notes.append("Circular dependency detection was truncated after 25 cycles.")
+
+    return AnalysisReport(
+        repository_id=repository_id,
+        name=repo.name,
+        status=repo.status,
+        snapshot_version=repo.current_version,
+        generated_at=datetime.now(timezone.utc),
+        last_analyzed_at=repo.updated_at,
+        totals=totals,
+        issues=issues,
+        parsing_failures=failures,
+        circular_dependencies=cycles,
+        dead_code=[
+            ReportDeadCodeItem(
+                qualified_name=row.get("unused_function", ""),
+                file_path=row.get("file"),
+                line=row.get("line"),
+                confidence="low",
+            )
+            for row in dead_rows
+        ],
+        routes=[
+            ReportRouteItem(
+                route=row.get("route"),
+                methods=row.get("http_methods") or [],
+                handler=row.get("handler", ""),
+                file=row.get("file"),
+                url_name=row.get("url_name"),
+            )
+            for row in route_rows
+        ],
+        notes=notes,
+    )
 
 
 @router.get(
@@ -385,3 +812,57 @@ def delete_repository(
         "repository_id": repository_id,
         "message": f"Repository '{repository_id}' and all associated graph and snapshot data deleted successfully.",
     }
+
+
+@router.post(
+    "/upload-github",
+    response_model=AnalysisResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Import a public GitHub repository by URL and analyze it",
+)
+async def upload_github_repo(
+    request: Request,
+    payload: dict,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
+) -> AnalysisResponse:
+    """Download a public GitHub repository as a ZIP archive and run upload_and_analyze."""
+    import re
+    import httpx
+
+    github_url = (payload.get("github_url") or "").strip()
+    match = re.match(
+        r"^https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git|/.*)?$",
+        github_url,
+    )
+    if not match:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid GitHub repository URL. Expected format: https://github.com/owner/repo",
+        )
+
+    owner_name, repo_name = match.group(1), match.group(2)
+    zip_bytes = None
+
+    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+        for branch in ("main", "master"):
+            archive_url = f"https://github.com/{owner_name}/{repo_name}/archive/refs/heads/{branch}.zip"
+            resp = await client.get(archive_url)
+            if resp.status_code == 200:
+                zip_bytes = resp.content
+                break
+
+    if not zip_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Could not download '{owner_name}/{repo_name}' (checked main and master branches).",
+        )
+
+    fake_file = UploadFile(filename=f"{repo_name}.zip", file=io.BytesIO(zip_bytes))
+    return await upload_and_analyze(
+        request=request,
+        file=fake_file,
+        db=db,
+        name=repo_name,
+        current_user=current_user,
+    )

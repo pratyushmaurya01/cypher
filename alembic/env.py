@@ -20,11 +20,10 @@ target_metadata = Base.metadata
 
 
 def get_url():
-    # If a custom url is supplied via alembic config, respect it
-    custom_url = config.get_main_option("sqlalchemy.url")
-    if custom_url and custom_url != "driver://user:pass@localhost/dbname":
-        return custom_url
-    return get_settings().normalized_database_url
+    env_url = get_settings().normalized_database_url
+    if env_url:
+        return env_url
+    return config.get_main_option("sqlalchemy.url")
 
 
 def run_migrations_offline() -> None:

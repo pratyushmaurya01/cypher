@@ -32,6 +32,29 @@ class LoginRequest(BaseModel):
     password: str = Field(..., description="Password.")
 
 
+class UserUpdate(BaseModel):
+    """Payload for updating the current user's profile."""
+
+    email: str | None = Field(
+        default=None,
+        pattern=EMAIL_REGEX,
+        description="New unique email address.",
+    )
+
+
+class ChangePasswordRequest(BaseModel):
+    """Payload for changing the current user's password."""
+
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
+class MessageResponse(BaseModel):
+    """Generic action confirmation."""
+
+    message: str
+
+
 class Token(BaseModel):
     """JWT bearer token response."""
 
