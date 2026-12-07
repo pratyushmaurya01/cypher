@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../../config/api';
 import { ChatSidebar } from './ChatSidebar';
 import { ChatHeader } from './ChatHeader';
 import { WelcomeState } from './WelcomeState';
@@ -21,7 +22,7 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
   // 1. Fetch analyzed repositories from FastAPI on load
   const loadRepositories = async () => {
     try {
-      const res = await fetch('/api/v1/repository/my-repositories');
+      const res = await fetch(apiUrl('/api/v1/repository/my-repositories'));
       if (res.ok) {
         const data = await res.json();
         setBackendOnline(true);
@@ -106,7 +107,7 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
 
     try {
       // 2. Real POST call to Cypher Hybrid RAG backend
-      const response = await fetch(`/api/v1/chat/${activeProjectId}`, {
+      const response = await fetch(apiUrl(`/api/v1/chat/${activeProjectId}`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: text })
@@ -191,7 +192,7 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
     //    - Relational Metadata (SQLite / PostgreSQL)
     //    - Filesystem snapshot directory
     try {
-      const res = await fetch(`/api/v1/repository/${id}`, { method: 'DELETE' });
+      const res = await fetch(apiUrl(`/api/v1/repository/${id}`), { method: 'DELETE' });
       if (!res.ok) {
         console.warn(`Backend responded with status ${res.status} on delete.`);
       }

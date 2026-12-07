@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { apiUrl } from '../../config/api';
 import { 
   X, 
   UploadCloud, 
@@ -70,7 +71,7 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
         // Upload and trigger real AST + Neo4j + ChromaDB analysis
         setProgressStep('Parsing AST syntax trees & extracting symbols...');
         
-        const response = await fetch('/api/v1/repository/upload-and-analyze', {
+        const response = await fetch(apiUrl('/api/v1/repository/upload-and-analyze'), {
           method: 'POST',
           body: formData,
         });
