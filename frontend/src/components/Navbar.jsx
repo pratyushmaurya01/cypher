@@ -11,12 +11,12 @@ import {
   Code2
 } from 'lucide-react';
 
-export const Navbar = () => {
+export const Navbar = ({ onOpenChat }) => {
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 backdrop-blur-md bg-white/70 dark:bg-[#07090e]/80 border-b border-slate-200/80 dark:border-white/10 transition-colors">
+    <header className="sticky top-0 z-50 backdrop-blur-md bg-white/70 dark:bg-black/90 border-b border-slate-200/80 dark:border-white/10 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         
         {/* Brand Logo */}
@@ -68,13 +68,13 @@ export const Navbar = () => {
           </button>
 
           {/* Get Started CTA */}
-          <a
-            href="#get-started"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 shadow-sm shadow-indigo-500/30 transition-all ml-1"
+          <button
+            onClick={onOpenChat}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 shadow-sm shadow-indigo-500/30 transition-all ml-1 cursor-pointer"
           >
-            Get Started
+            Launch Chat
             <ArrowRight className="w-4 h-4" />
-          </a>
+          </button>
         </div>
 
         {/* Mobile Hamburger Button */}
@@ -98,7 +98,7 @@ export const Navbar = () => {
 
       {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#090d16]/95 backdrop-blur-xl px-4 pt-3 pb-6 space-y-3">
+        <div className="md:hidden border-b border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#1a1a1a]/95 backdrop-blur-xl px-4 pt-3 pb-6 space-y-3">
           <a 
             href="#" 
             onClick={() => setMobileMenuOpen(false)}
@@ -135,14 +135,16 @@ export const Navbar = () => {
             Why Cypher
           </a>
           <div className="pt-2">
-            <a
-              href="#get-started"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500"
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenChat?.();
+              }}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 cursor-pointer"
             >
-              Get Started
+              Launch Chat
               <ArrowRight className="w-4 h-4" />
-            </a>
+            </button>
           </div>
         </div>
       )}

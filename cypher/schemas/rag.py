@@ -11,6 +11,7 @@ No circular imports — this module imports only from Pydantic.
 
 from __future__ import annotations
 
+from typing import Any
 from pydantic import BaseModel, Field
 
 
@@ -186,6 +187,10 @@ class ChatResponse(BaseModel):
     intent: str
     answer: str = Field(
         description="Rich Markdown answer with inline code blocks embedded in the narrative.",
+    )
+    blocks: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Dynamic ordered UI blocks (markdown, code, diagram, table, chart, callout, sources).",
     )
     sources: list[SourceCitation] = Field(
         default_factory=list,

@@ -41,6 +41,7 @@ class RAGState(TypedDict, total=False):
 
     # Generation (Output of 2nd LLM call)
     final_answer: str
+    blocks: list[dict[str, Any]]
 
     # Diagnostics & Timings
     diagnostics: RetrievalDiagnostics

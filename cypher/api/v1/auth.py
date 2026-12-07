@@ -8,9 +8,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from cypher.api.deps import get_current_user
+from cypher.api.deps import get_current_superuser, get_current_user
 from cypher.core.security import create_access_token, hash_password, verify_password
-from cypher.db.models import User
+from cypher.db.models import RepositoryMetadata, User
 from cypher.db.session import get_db
 from cypher.schemas.auth import LoginRequest, Token, UserCreate, UserResponse
 
@@ -96,3 +96,47 @@ def get_current_user_profile(
 ) -> UserResponse:
     """Return profile details for the currently authenticated user."""
     return UserResponse.model_validate(current_user)
+
+
+@router.get(
+    "/admin/users",
+    summary="[Admin] List all registered users with repository counts",
+)
+def list_all_users_admin(
+    admin_user: Annotated[User, Depends(get_current_superuser)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """List all registered users in system (Superuser only)."""
+    users = db.query(User).order_by(User.id.asc()).all()
+    result = []
+    for u in users:
+        repo_count = db.query(RepositoryMetadata).filter(RepositoryMetadata.owner_id == u.id).count()
+        result.append({
+            "id": u.id,
+            "email": u.email,
+            "is_active": u.is_active,
+            "is_superuser": getattr(u, "is_superuser", False),
+            "repositories_count": repo_count,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+        })
+    return {"total_users": len(result), "users": result}
+
+
+@router.get(
+    "/admin/overview",
+    summary="[Admin] System stats and overview",
+)
+def system_overview_admin(
+    admin_user: Annotated[User, Depends(get_current_superuser)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """System-wide summary of users and repositories (Superuser only)."""
+    total_users = db.query(User).count()
+    total_superusers = db.query(User).filter(User.is_superuser == True).count()
+    total_repos = db.query(RepositoryMetadata).count()
+    return {
+        "admin_email": admin_user.email,
+        "total_users": total_users,
+        "total_superusers": total_superusers,
+        "total_repositories": total_repos,
+    }

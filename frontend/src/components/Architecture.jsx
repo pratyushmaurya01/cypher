@@ -32,7 +32,7 @@ export const ArchitecturePreview = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           
           {/* Left Diagram Block */}
-          <div className="lg:col-span-7 bg-white dark:bg-[#0b0f19] p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl">
+          <div className="lg:col-span-7 bg-white dark:bg-[#1a1a1a] p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl">
             
             <div className="space-y-4">
               {/* Layer 1: Ingestion & Query */}
@@ -165,7 +165,7 @@ export const ArchitecturePreview = () => {
 
 export const WhyCypher = () => {
   return (
-    <section id="why-cypher" className="py-20 md:py-28 bg-slate-50/50 dark:bg-[#07090e] border-t border-slate-200 dark:border-white/5">
+    <section id="why-cypher" className="py-20 md:py-28 bg-slate-50/50 dark:bg-black border-t border-slate-200 dark:border-white/5">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
@@ -183,7 +183,7 @@ export const WhyCypher = () => {
 
         {/* Comparison Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse bg-white dark:bg-[#0c101a] rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm">
+          <table className="w-full text-left border-collapse bg-white dark:bg-[#1a1a1a] rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm">
             <thead>
               <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-white/5 text-xs uppercase tracking-wider font-mono text-slate-500 dark:text-slate-400">
                 <th className="py-4 px-6">Capability / Benchmark</th>

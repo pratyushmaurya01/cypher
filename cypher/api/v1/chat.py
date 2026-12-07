@@ -14,7 +14,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from cypher.api.deps import get_current_user, verify_repository_access
+from cypher.api.deps import (
+    get_current_user,
+    get_current_user_optional,
+    verify_repository_access,
+)
 from cypher.config import get_settings
 from cypher.db.models import User
 from cypher.db.session import get_db
@@ -27,6 +31,23 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
 
+def _get_or_create_default_dev_user(db: Session) -> User:
+    """Retrieve or create an unauthenticated fallback dev user for seamless local dev & chat."""
+    dev_email = "dev-anonymous@cypher.local"
+    user = db.query(User).filter(User.email == dev_email).first()
+    if user is None:
+        from cypher.core.security import hash_password
+        user = User(
+            email=dev_email,
+            hashed_password=hash_password("insecure-dev-password"),
+            is_active=True,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    return user
+
+
 @router.post(
     "/{repository_id}",
     response_model=ChatResponse,
@@ -36,23 +57,24 @@ def chat(
     repository_id: str,
     body: ChatRequest,
     request: Request,
-    current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
 ) -> ChatResponse:
     """Run the hybrid RAG pipeline to answer a question about a repository.
 
-    - Requires authentication (Bearer JWT).
-    - Caller must own the repository (403 otherwise).
-    - Repository must have status 'analyzed' (404 / 422 otherwise).
-    - Returns 503 if GEMINI_API_KEY is not set.
-    - Returns 503 if Gemini API quota is exhausted or the key is invalid.
-
-    The response contains:
-    - ``answer``: Rich Markdown narrative with inline code blocks.
-    - ``sources``: Validated citations with file paths and line numbers.
-    - ``retrieval_diagnostics``: Latency and count stats for the pipeline.
+    - Supports authenticated users or fallback dev-anonymous in development.
+    - Runs graph + vector RRF retrieval and Gemini answer generation.
     """
     settings = get_settings()
+
+    # Determine acting owner: authenticated user or fallback dev user
+    if not settings.effective_allow_anonymous_dev and current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to query repositories.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    owner = current_user or _get_or_create_default_dev_user(db)
 
     # 1. Check RAG is enabled
     if not settings.rag_enabled:
@@ -64,8 +86,8 @@ def chat(
             ),
         )
 
-    # 2. Verify repository ownership
-    repo = verify_repository_access(repository_id, current_user, db)
+    # 2. Verify repository ownership & presence
+    repo = verify_repository_access(repository_id, owner, db)
 
     # 3. Verify repository is analyzed
     if repo.status != "analyzed":
@@ -102,7 +124,7 @@ def chat(
         response = svc.answer(
             question=body.question,
             repository_id=repository_id,
-            owner_id=current_user.id,
+            owner_id=owner.id,
             neo4j_client=neo4j_client,
             snapshot_dir=snapshot_dir,
         )

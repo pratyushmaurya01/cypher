@@ -51,6 +51,18 @@ def get_current_user(
     return user
 
 
+def get_current_superuser(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """Validate that the authenticated User has superuser privileges."""
+    if not getattr(current_user, "is_superuser", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Superuser privileges required for this action.",
+        )
+    return current_user
+
+
 def get_current_user_optional(
     token: Annotated[str | None, Depends(oauth2_scheme)],
     db: Annotated[Session, Depends(get_db)],
