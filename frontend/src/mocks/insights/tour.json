@@ -1,0 +1,35 @@
+{
+  "overview": {
+    "title": "Hospital Mgmt",
+    "one_liner": "Hospital management system: patients book appointments with doctors, billing follows each visit.",
+    "tech_stack": [
+      { "name": "Django", "kind": "framework" },
+      { "name": "PostgreSQL", "kind": "database" },
+      { "name": "Celery", "kind": "worker" }
+    ],
+    "entry_points": [
+      { "label": "manage.py", "file_path": "manage.py", "line": 1 },
+      { "label": "hospital/urls.py", "file_path": "hospital/urls.py", "line": 1 }
+    ],
+    "folders": [
+      { "path": "appointments/", "summary": "Booking, slot availability, and scheduling." },
+      { "path": "patients/", "summary": "Patient profiles and intake." },
+      { "path": "doctors/", "summary": "Doctor directory and shifts." },
+      { "path": "billing/", "summary": "Invoices and payment tracking." }
+    ],
+    "generated_by": "llm",
+    "generated_at": "2026-12-08T09:00:00Z"
+  },
+  "tour": {
+    "steps": [
+      { "order": 1, "title": "URLs route incoming traffic", "narration": "Every HTTP request enters through app-level urls.py files.", "view": "map", "node_ids": ["mod:appointments/urls.py", "mod:patients/urls.py", "mod:doctors/urls.py", "mod:billing/urls.py"], "file_path": "appointments/urls.py", "why": "Entry points for all HTTP routes." },
+      { "order": 2, "title": "Views handle auth and forms", "narration": "Views validate input and enforce login_required before calling services.", "view": "map", "node_ids": ["mod:appointments/views.py"], "file_path": "appointments/views.py", "why": "Where URLs turn into logic." },
+      { "order": 3, "title": "Services coordinate business rules", "narration": "appointments/services.py checks doctor availability before creating a visit.", "view": "map", "node_ids": ["mod:appointments/services.py"], "file_path": "appointments/services.py", "why": "Keeps views thin and testable." },
+      { "order": 4, "title": "Models define the schema", "narration": "Appointment links Patient and Doctor via foreign keys.", "view": "map", "node_ids": ["cls:appointments/models.py:Appointment"], "file_path": "appointments/models.py", "why": "Source of truth for database tables." },
+      { "order": 5, "title": "PostgreSQL stores all state", "narration": "All 7 tables are persisted in PostgreSQL via Django ORM.", "view": "map", "node_ids": ["db:default"], "why": "Single relational store." },
+      { "order": 6, "title": "Billing follows appointments", "narration": "billing/services.py reads Appointment records to compute invoices.", "view": "map", "node_ids": ["mod:billing/services.py", "cls:billing/models.py:Bill"], "file_path": "billing/services.py", "why": "Cross-app dependency." },
+      { "order": 7, "title": "Patients and Doctors", "narration": "Both Patient and Doctor extend the core User model.", "view": "map", "node_ids": ["cls:patients/models.py:Patient", "cls:doctors/models.py:Doctor"], "file_path": "patients/models.py", "why": "Role-specific profiles." },
+      { "order": 8, "title": "External packages", "narration": "18 third-party imports are collapsed into one External node.", "view": "map", "node_ids": ["ext:all"], "why": "Keeps the architecture map focused." }
+    ]
+  }
+}

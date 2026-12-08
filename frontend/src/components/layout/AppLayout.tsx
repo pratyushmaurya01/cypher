@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Menu } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Sidebar } from './Sidebar'
-import { Topbar } from './Topbar'
 import { CommandPalette } from './CommandPalette'
+import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { UploadModal } from '@/components/chat/UploadModal'
 
 const SIDEBAR_KEY = 'cypher.sidebarCollapsed'
 
@@ -16,7 +18,16 @@ export function AppLayout() {
     }
   })
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [uploadOpen, setUploadOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const { openUploadSignal, refetch, setSelectedRepositoryId } = useWorkspace()
+
+  useEffect(() => {
+    if (openUploadSignal > 0) {
+      setUploadOpen(true)
+    }
+  }, [openUploadSignal])
 
   useEffect(() => {
     try {
@@ -45,8 +56,17 @@ export function AppLayout() {
           collapsed ? 'lg:pl-[68px]' : 'lg:pl-[252px]',
         )}
       >
-        <Topbar onOpenMobileNav={() => setMobileOpen(true)} />
         <main className="relative flex-1">
+          <div className="flex items-center px-4 pt-3 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg border border-[var(--border)] bg-[var(--panel-2)] p-2 text-[var(--text-2)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)]"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-[260px] overflow-hidden opacity-60"
@@ -54,20 +74,25 @@ export function AppLayout() {
             <div className="absolute -top-40 left-1/3 h-72 w-[38rem] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(124,92,255,0.14),transparent_65%)] blur-2xl" />
             <div className="absolute -top-32 right-0 h-64 w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(77,159,255,0.08),transparent_65%)] blur-2xl" />
           </div>
-          <div className="relative mx-auto w-full max-w-[1480px] px-4 py-6 sm:px-6 sm:py-8">
+          <div className="relative w-full px-4 py-5 sm:px-6 sm:py-6">
             <Outlet />
           </div>
         </main>
-        <footer className="border-t border-[var(--border)] px-6 py-4">
-          <div className="flex flex-col items-start justify-between gap-2 text-[10px] text-[var(--text-4)] sm:flex-row sm:items-center">
-            <span>CYPHER · Understand your code. Visualize everything.</span>
-            <span className="font-mono">
-              {import.meta.env.VITE_API_BASE_URL || '/api/v1'} · local workspace
-            </span>
-          </div>
-        </footer>
       </div>
       <CommandPalette />
+      <UploadModal
+        isOpen={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onUploadSuccess={(repo) => {
+          setUploadOpen(false)
+          refetch()
+          if (repo?.id) {
+            setSelectedRepositoryId(repo.id)
+            localStorage.setItem('cypher_active_repo_id', repo.id)
+          }
+          navigate('/app/chat')
+        }}
+      />
     </div>
   )
 }

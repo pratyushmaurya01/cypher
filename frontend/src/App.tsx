@@ -1,9 +1,10 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Compass, ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { FullPageLoader } from '@/components/ui'
 import { useAuth } from '@/contexts/AuthContext'
+import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { LandingPage } from '@/pages/LandingPage'
 import { AuthPage } from '@/pages/auth/AuthPage'
 import { OverviewPage } from '@/pages/overview/OverviewPage'
@@ -12,12 +13,48 @@ import { RepositoryDetailPage } from '@/pages/repositories/RepositoryDetailPage'
 import { CodeExplorerPage } from '@/pages/explorer/CodeExplorerPage'
 import { ChatPage } from '@/pages/chat/ChatPage'
 import { GraphPage } from '@/pages/graph/GraphPage'
+import { RepoMapPage } from '@/pages/map/RepoMapPage'
+import { RequestFlowPage } from '@/pages/flow/RequestFlowPage'
+import { DataModelPage } from '@/pages/data-model/DataModelPage'
+import { AccessPage } from '@/pages/access/AccessPage'
+import { TourPage } from '@/pages/tour/TourPage'
+import { HighlightProvider } from '@/features/insights/HighlightContext'
 import { DependenciesPage } from '@/pages/dependencies/DependenciesPage'
-import { ApiExplorerPage } from '@/pages/api-explorer/ApiExplorerPage'
-import { ReportsPage } from '@/pages/reports/ReportsPage'
-import { SettingsPage } from '@/pages/settings/SettingsPage'
-import { SearchPage } from '@/pages/search/SearchPage'
 import { Brand } from '@/components/brand'
+import { ChatWorkspace } from './components/chat/ChatWorkspace'
+import { ThemeProvider as LegacyThemeProvider } from './context/ThemeContext'
+
+function ComingSoonPage({ title }: { title: string }) {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center p-6">
+      <h2 className="text-xl font-semibold text-[var(--text)]">{title}</h2>
+      <p className="mt-2 text-sm text-[var(--text-3)]">This module is coming soon.</p>
+    </div>
+  )
+}
+
+function ChatWorkspaceRoute() {
+  const navigate = useNavigate()
+  return (
+    <LegacyThemeProvider>
+      <ChatWorkspace onBackToLanding={() => navigate('/')} />
+    </LegacyThemeProvider>
+  )
+}
+
+function EmbeddedChatRoute() {
+  const navigate = useNavigate()
+  const { selectedRepositoryId } = useWorkspace()
+  return (
+    <LegacyThemeProvider>
+      <ChatWorkspace
+        embedded
+        selectedRepoId={selectedRepositoryId}
+        onBackToLanding={() => navigate('/app')}
+      />
+    </LegacyThemeProvider>
+  )
+}
 
 function RequireAuth() {
   const { user, loading } = useAuth()
@@ -92,6 +129,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/chat" element={<ChatWorkspaceRoute />} />
       <Route
         path="/auth"
         element={
@@ -101,18 +139,31 @@ export function App() {
         }
       />
       <Route element={<RequireAuth />}>
-        <Route path="/app" element={<AppLayout />}>
+        <Route
+          path="/app"
+          element={
+            <HighlightProvider>
+              <AppLayout />
+            </HighlightProvider>
+          }
+        >
           <Route index element={<OverviewPage />} />
           <Route path="repositories" element={<RepositoriesPage />} />
           <Route path="repositories/:repositoryId" element={<RepositoryDetailPage />} />
           <Route path="explorer" element={<CodeExplorerPage />} />
-          <Route path="chat" element={<ChatPage />} />
+          <Route path="chat" element={<EmbeddedChatRoute />} />
+          <Route path="map" element={<RepoMapPage />} />
+          <Route path="flow" element={<RequestFlowPage />} />
+          <Route path="flow/:routeId" element={<RequestFlowPage />} />
+          <Route path="data-model" element={<DataModelPage />} />
+          <Route path="access" element={<AccessPage />} />
+          <Route path="tour" element={<TourPage />} />
           <Route path="graph" element={<GraphPage />} />
           <Route path="dependencies" element={<DependenciesPage />} />
-          <Route path="api-explorer" element={<ApiExplorerPage />} />
-          <Route path="reports" element={<ReportsPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="search" element={<SearchPage />} />
+          <Route path="api-explorer" element={<ComingSoonPage title="API Explorer" />} />
+          <Route path="reports" element={<ComingSoonPage title="Reports" />} />
+          <Route path="settings" element={<ComingSoonPage title="Settings" />} />
+          <Route path="search" element={<ComingSoonPage title="Search" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

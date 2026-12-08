@@ -1,0 +1,17 @@
+{
+  "raw": { "nodes": 186, "edges": 261 },
+  "visible": { "nodes": 17, "edges": 20 },
+  "entities": [
+    { "rule": "route_handlers", "verdict": "keep", "count": 6, "title": "Route handlers", "description": "The functions behind a URL." },
+    { "rule": "orm_models", "verdict": "keep", "count": 7, "title": "ORM models", "description": "Database-backed model classes." },
+    { "rule": "external_packages", "verdict": "collapse", "count": 18, "title": "External packages", "description": "Collapsed into External group card." },
+    { "rule": "test_files", "verdict": "drop", "count": 24, "title": "Test files", "description": "Hidden by default; toggle Hide tests to inspect." },
+    { "rule": "trivial_helpers", "verdict": "drop", "count": 31, "title": "Trivial helpers", "description": "Low-importance utility functions." }
+  ],
+  "relations": [
+    { "rule": "defines", "verdict": "drop", "count": 123, "title": "DEFINES and DEFINES_METHOD", "description": "Shown as nesting instead." },
+    { "rule": "file_calls", "verdict": "merge", "count": 48, "title": "File-to-file calls", "description": "Merged into weighted edges." }
+  ],
+  "score_formula": "3*route_handler + 3*orm_model + 2*callers_from_other_folders + 1*callees_to_other_folders + 0.5*log(lines)",
+  "threshold": 3
+}

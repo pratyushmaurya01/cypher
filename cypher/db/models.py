@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -74,3 +74,73 @@ class RepositoryMetadata(Base):
 
     def __repr__(self) -> str:
         return f"<RepositoryMetadata id={self.id} repository_id='{self.repository_id}' owner_id={self.owner_id}>"
+
+
+class ChatSession(Base):
+    """Per-user, per-repository chat session storing a token-saving rolling summary."""
+
+    __tablename__ = "chat_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    repository_id: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    owner_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(255), default="Chat 1", nullable=False)
+    rolling_summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, onupdate=_utc_now, nullable=False
+    )
+
+    messages: Mapped[List["ChatMessage"]] = relationship(
+        "ChatMessage",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        order_by="ChatMessage.id.asc()",
+    )
+
+
+class ChatMessage(Base):
+    """Individual chat turn within a ChatSession."""
+
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("chat_sessions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(32), nullable=False)  # 'user' | 'assistant'
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    blocks_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+
+    session: Mapped[ChatSession] = relationship("ChatSession", back_populates="messages")
+
+
+class RepositoryInsights(Base):
+    """Persisted static-analysis and optional LLM insights for a repository."""
+
+    __tablename__ = "repository_insights"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    repository_id: Mapped[str] = mapped_column(
+        String(128),
+        ForeignKey("repository_metadata.repository_id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    stage_status: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    db_detection: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    access_matrix: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    overview: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    tour: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    summaries: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    content_hashes: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    generated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -58,15 +58,33 @@ class GeminiEmbeddingProvider:
         return self._dimensions
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        """Embed a list of documents for ChromaDB indexing."""
+        """Embed a list of documents in rate-limit-safe batches for ChromaDB indexing."""
         if not texts:
             return []
 
-        try:
-            return self._client.embed_documents(texts)
-        except Exception as exc:
-            logger.error("LangChain embed_documents error: %s", exc)
-            raise GeminiEmbeddingError(f"Embedding failed: {exc}") from exc
+        batch_size = 80
+        all_embeddings: list[list[float]] = []
+
+        for start in range(0, len(texts), batch_size):
+            batch = texts[start : start + batch_size]
+            if start > 0:
+                logger.info("Pacing Gemini embeddings (62s) for free-tier RPM limit...")
+                time.sleep(62)
+
+            for attempt in range(3):
+                try:
+                    all_embeddings.extend(self._client.embed_documents(batch))
+                    break
+                except Exception as exc:
+                    msg = str(exc)
+                    if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) and attempt < 2:
+                        logger.warning("Gemini embedding 429 rate-limit, retrying in 62s...")
+                        time.sleep(62)
+                        continue
+                    logger.error("LangChain embed_documents error: %s", exc)
+                    raise GeminiEmbeddingError(f"Embedding failed: {exc}") from exc
+
+        return all_embeddings
 
     def embed_queries(self, texts: list[str]) -> list[list[float]]:
         """Generate query embeddings for a list of questions."""

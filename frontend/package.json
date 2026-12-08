@@ -19,12 +19,9 @@
     "clsx": "^2.1.1",
     "dagre": "^0.8.5",
     "lucide-react": "^1.75.0",
-<<<<<<< HEAD
-    "monaco-editor": "^0.58.0",
-=======
     "marked": "^18.2.1",
     "mermaid": "^12.3.0",
->>>>>>> f596bdf79fd8cf3e01d4fad869e44f4c64a5f896
+    "monaco-editor": "^0.58.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

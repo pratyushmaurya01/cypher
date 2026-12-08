@@ -1,0 +1,88 @@
+{
+  "routes": [
+    {
+      "route_id": "rt:POST:/appointments/book/",
+      "method": "POST",
+      "path": "/appointments/book/",
+      "app": "appointments",
+      "handler": "appointments.views.book_appointment",
+      "auth": { "required": true, "mechanism": "login_required" }
+    },
+    {
+      "route_id": "rt:GET:/appointments/",
+      "method": "GET",
+      "path": "/appointments/",
+      "app": "appointments",
+      "handler": "appointments.views.appointment_list",
+      "auth": { "required": true, "mechanism": "login_required" }
+    },
+    {
+      "route_id": "rt:DELETE:/appointments/{id}/",
+      "method": "DELETE",
+      "path": "/appointments/{id}/",
+      "app": "appointments",
+      "handler": "appointments.views.cancel_appointment",
+      "auth": { "required": true, "mechanism": "login_required" }
+    },
+    {
+      "route_id": "rt:GET:/patients/{id}/",
+      "method": "GET",
+      "path": "/patients/{id}/",
+      "app": "patients",
+      "handler": "patients.views.patient_detail",
+      "auth": { "required": true, "mechanism": "user_passes_test" }
+    },
+    {
+      "route_id": "rt:GET:/doctors/",
+      "method": "GET",
+      "path": "/doctors/",
+      "app": "doctors",
+      "handler": "doctors.views.doctor_list",
+      "auth": { "required": false, "mechanism": null }
+    },
+    {
+      "route_id": "rt:POST:/billing/invoices/",
+      "method": "POST",
+      "path": "/billing/invoices/",
+      "app": "billing",
+      "handler": "billing.views.create_invoice",
+      "auth": { "required": true, "mechanism": "PermissionRequiredMixin" }
+    }
+  ],
+  "detail": {
+    "route": { "route_id": "rt:POST:/appointments/book/", "method": "POST", "path": "/appointments/book/" },
+    "auth": { "required": true, "mechanism": "login_required", "confidence": "high" },
+    "steps": [
+      { "index": 0, "kind": "client", "title": "Browser", "description": "Patient submits the booking form." },
+      { "index": 1, "kind": "url", "title": "appointments/urls.py", "file_path": "appointments/urls.py", "start_line": 12, "end_line": 12, "description": "Route book/ is matched and sent to a view." },
+      { "index": 2, "kind": "view", "title": "views.book_appointment()", "file_path": "appointments/views.py", "start_line": 34, "end_line": 58, "description": "Checks the user is logged in, reads the form." },
+      { "index": 3, "kind": "form", "title": "forms.AppointmentForm", "file_path": "appointments/forms.py", "start_line": 8, "end_line": 24, "description": "Validates doctor, slot and reason." },
+      { "index": 4, "kind": "service", "title": "services.create_appointment()", "file_path": "appointments/services.py", "start_line": 21, "end_line": 47, "description": "Checks the slot is free, then saves." },
+      { "index": 5, "kind": "model", "title": "Appointment.objects.create()", "file_path": "appointments/models.py", "start_line": 15, "end_line": 15, "description": "The ORM turns this into one INSERT." },
+      { "index": 6, "kind": "database", "title": "PostgreSQL", "description": "table appointments_appointment" }
+    ],
+    "request_shape": {
+      "source": "appointments.forms.AppointmentForm",
+      "confidence": "medium",
+      "fields": [
+        { "name": "doctor_id", "type": "int", "required": true },
+        { "name": "slot", "type": "datetime", "required": true },
+        { "name": "reason", "type": "str", "required": false }
+      ]
+    },
+    "response_shape": {
+      "source": "appointments.views.book_appointment (return JsonResponse)",
+      "confidence": "medium",
+      "fields": [
+        { "name": "id", "type": "int" },
+        { "name": "status", "type": "str" },
+        { "name": "doctor", "type": "str" }
+      ]
+    },
+    "db_operations": [
+      { "op": "INSERT", "table": "appointments_appointment" },
+      { "op": "SELECT", "table": "doctors_doctor" }
+    ],
+    "truncated": false
+  }
+}

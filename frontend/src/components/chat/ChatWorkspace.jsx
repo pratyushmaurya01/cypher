@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { apiUrl } from '../../config/api';
+import { authFetch, clearAuthSession, getAuthEmail } from '../../config/api';
+import { AuthModal } from './AuthModal';
 import { ChatSidebar } from './ChatSidebar';
 import { ChatHeader } from './ChatHeader';
 import { WelcomeState } from './WelcomeState';
@@ -8,7 +9,7 @@ import { extractBlocksResilient } from './ActiveThread';
 import { MessageComposer } from './MessageComposer';
 import { UploadModal } from './UploadModal';
 
-export const ChatWorkspace = ({ onBackToLanding }) => {
+export const ChatWorkspace = ({ onBackToLanding, embedded = false, selectedRepoId = null }) => {
   // Desktop sidebar collapsed state
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -18,11 +19,19 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
   const [activeProjectId, setActiveProjectId] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [backendOnline, setBackendOnline] = useState(false);
+  const [authEmail, setAuthEmail] = useState(() => getAuthEmail());
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [activeChatId, setActiveChatId] = useState(() => {
+    const repoId = selectedRepoId || localStorage.getItem('cypher_active_repo_id');
+    if (!repoId) return null;
+    const saved = localStorage.getItem(`cypher_active_chat_id_${repoId}`);
+    return saved ? Number(saved) : null;
+  });
 
   // 1. Fetch analyzed repositories from FastAPI on load
   const loadRepositories = async () => {
     try {
-      const res = await fetch(apiUrl('/api/v1/repository/my-repositories'));
+      const res = await authFetch('/api/v1/repository/my-repositories');
       if (res.ok) {
         const data = await res.json();
         setBackendOnline(true);
@@ -60,6 +69,94 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
   useEffect(() => {
     loadRepositories();
   }, []);
+
+  // Sync activeProjectId and activeChatId when embedded inside AppLayout and user picks a repo/chat in Sidebar
+  useEffect(() => {
+    if (selectedRepoId && selectedRepoId !== activeProjectId) {
+      setActiveProjectId(selectedRepoId);
+      localStorage.setItem('cypher_active_repo_id', selectedRepoId);
+      const savedChat = localStorage.getItem(`cypher_active_chat_id_${selectedRepoId}`);
+      setActiveChatId(savedChat ? Number(savedChat) : null);
+    }
+  }, [selectedRepoId]);
+
+  // Listen for chat selection or deletion triggered from Sidebar
+  useEffect(() => {
+    const onChatSelected = (e) => {
+      const { repoId, chatId } = e.detail || {};
+      if (repoId) {
+        setActiveProjectId(repoId);
+        setActiveChatId(chatId ?? null);
+        if (chatId == null) {
+          setProjects((prev) =>
+            prev.map((p) => (p.id === repoId ? { ...p, messages: [] } : p))
+          );
+        }
+      }
+    };
+    const onChatCleared = (e) => {
+      const targetId = e.detail?.repoId || activeProjectId;
+      if (targetId) {
+        setProjects((prev) =>
+          prev.map((p) => (p.id === targetId ? { ...p, messages: [] } : p))
+        );
+      }
+    };
+    window.addEventListener('cypher:chat-selected', onChatSelected);
+    window.addEventListener('cypher:chat-cleared', onChatCleared);
+    return () => {
+      window.removeEventListener('cypher:chat-selected', onChatSelected);
+      window.removeEventListener('cypher:chat-cleared', onChatCleared);
+    };
+  }, [activeProjectId]);
+
+  // Load persisted chat history whenever activeProjectId or activeChatId changes
+  useEffect(() => {
+    if (!activeProjectId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const query = activeChatId ? `?chat_id=${activeChatId}` : '';
+        const res = await authFetch(`/api/v1/chat/${activeProjectId}/history${query}`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (data.chat_id && !activeChatId) {
+          setActiveChatId(data.chat_id);
+          localStorage.setItem(`cypher_active_chat_id_${activeProjectId}`, String(data.chat_id));
+        }
+        const loadedMessages = Array.isArray(data.messages)
+          ? data.messages.map((m) => ({
+              id: m.id,
+              role: m.role,
+              content: m.content,
+              blocks: Array.isArray(m.blocks) ? m.blocks : [],
+            }))
+          : [];
+        setProjects((prev) =>
+          prev.map((p) => (p.id === activeProjectId ? { ...p, messages: loadedMessages } : p))
+        );
+      } catch (e) {
+        console.warn('Could not load chat history:', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId, activeChatId]);
+
+  const handleClearChat = async () => {
+    if (!activeProjectId) return;
+    try {
+      await authFetch(`/api/v1/chat/${activeProjectId}/history`, {
+        method: 'DELETE',
+      });
+    } catch (e) {
+      console.warn('Failed to clear chat history on backend:', e);
+    }
+    setProjects((prev) =>
+      prev.map((p) => (p.id === activeProjectId ? { ...p, messages: [] } : p))
+    );
+  };
 
   // Active project
   const activeProject = projects.find(p => p.id === activeProjectId);
@@ -107,10 +204,10 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
 
     try {
       // 2. Real POST call to Cypher Hybrid RAG backend
-      const response = await fetch(apiUrl(`/api/v1/chat/${activeProjectId}`), {
+      const response = await authFetch(`/api/v1/chat/${activeProjectId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text })
+        body: JSON.stringify({ question: text, chat_id: activeChatId })
       });
 
       if (response.ok) {
@@ -192,7 +289,7 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
     //    - Relational Metadata (SQLite / PostgreSQL)
     //    - Filesystem snapshot directory
     try {
-      const res = await fetch(apiUrl(`/api/v1/repository/${id}`), { method: 'DELETE' });
+      const res = await authFetch(`/api/v1/repository/${id}`, { method: 'DELETE' });
       if (!res.ok) {
         console.warn(`Backend responded with status ${res.status} on delete.`);
       }
@@ -213,6 +310,46 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
       }
     }
   };
+
+  if (embedded) {
+    return (
+      <div className="flex flex-col h-[calc(100dvh-3.5rem)] w-full px-2 sm:px-6 overflow-hidden">
+        <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
+          {messages.length === 0 ? (
+            <div className="flex-1 flex flex-col justify-center max-w-5xl mx-auto w-full px-2 sm:px-4">
+              <WelcomeState
+                activeProject={activeProject}
+                onOpenUploadModal={() => setUploadModalOpen(true)}
+              />
+            </div>
+          ) : (
+            <div className="w-full">
+              <ActiveThread messages={messages} />
+              {isGenerating && (
+                <div className="max-w-5xl mx-auto px-2 sm:px-4 flex items-center gap-2 text-xs text-[var(--text-3)] py-3 font-mono">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-ping" />
+                  <span>Thinking…</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="w-full max-w-5xl mx-auto px-2 sm:px-4 shrink-0">
+          <MessageComposer
+            onSendMessage={handleSendMessage}
+            disabled={isGenerating}
+          />
+        </div>
+
+        <UploadModal
+          isOpen={uploadModalOpen}
+          onClose={() => setUploadModalOpen(false)}
+          onUploadSuccess={handleUploadSuccess}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] flex overflow-x-hidden selection:bg-white/20 selection:text-white">
@@ -242,14 +379,22 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
       />
 
       {/* 2. Main Chat Area */}
-      <div className={`flex-1 flex flex-col min-h-screen w-full transition-all duration-200 ${
-        sidebarOpen ? 'md:pl-[240px]' : 'md:pl-[56px]'
+      <div className={`flex-1 flex flex-col min-h-screen w-full transition-all duration-200 pl-[60px] ${
+        sidebarOpen ? 'md:pl-[250px]' : 'md:pl-[60px]'
       }`}>
         
         {/* Top Header */}
         <ChatHeader 
           activeProject={activeProject}
           onBackToLanding={onBackToLanding}
+          onClearChat={handleClearChat}
+          authEmail={authEmail}
+          onOpenAuth={() => setIsAuthOpen(true)}
+          onLogout={() => {
+            clearAuthSession();
+            setAuthEmail('');
+            loadRepositories();
+          }}
         />
 
         {/* Central Chat View */}
@@ -289,6 +434,15 @@ export const ChatWorkspace = ({ onBackToLanding }) => {
         isOpen={uploadModalOpen}
         onClose={() => setUploadModalOpen(false)}
         onUploadSuccess={handleUploadSuccess}
+      />
+
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        onAuthSuccess={(email) => {
+          setAuthEmail(email);
+          loadRepositories();
+        }}
       />
 
     </div>

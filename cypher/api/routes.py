@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from cypher.api.v1 import auth, chat, graph, health, repository, source
+from cypher.api.v1 import auth, chat, graph, health, insights, repository, source
 
 api_router = APIRouter()
 
@@ -23,6 +23,9 @@ api_router.include_router(repository.router)
 
 # Graph retrieval queries
 api_router.include_router(graph.router)
+
+# Insights endpoints
+api_router.include_router(insights.router)
 
 # Source code snapshot and line range retrieval
 api_router.include_router(source.router)

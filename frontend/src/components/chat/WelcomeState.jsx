@@ -14,7 +14,7 @@ export const WelcomeState = ({ activeProject, onOpenUploadModal }) => {
         )}
       </div>
 
-      <h2 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-b from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent mb-3">
+      <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-3">
         {activeProject ? `Ready to explore ${activeProject.name}` : "Upload a repository to start"}
       </h2>
       

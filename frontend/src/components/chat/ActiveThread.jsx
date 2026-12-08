@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Copy, Check } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Copy, Check, Download } from 'lucide-react';
 import { BlockRenderer } from './blocks/BlockRenderer';
 import { MarkdownBlock } from './blocks/MarkdownBlock';
 
@@ -106,6 +106,11 @@ const getEffectiveBlocks = (msg) => {
 
 export const ActiveThread = ({ messages = [] }) => {
   const [copiedIndex, setCopiedIndex] = useState(null);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length]);
 
   const handleCopy = (text, idx) => {
     navigator.clipboard.writeText(text);
@@ -114,14 +119,14 @@ export const ActiveThread = ({ messages = [] }) => {
   };
 
   return (
-    <div className="flex flex-col space-y-7 pt-4 pb-12 w-full">
+    <div className="flex flex-col space-y-6 pt-4 pb-6 w-full max-w-5xl mx-auto px-2 sm:px-4">
       {messages.map((msg, idx) => {
         const isUser = msg.role === 'user';
 
         if (isUser) {
           return (
             <div key={idx} className="flex justify-end">
-              <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl bg-white/[0.05] backdrop-blur-md border border-white/25 px-5 py-3 text-[15px] sm:text-base text-zinc-100 leading-relaxed shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_8px_32px_rgba(0,0,0,0.6)]">
+              <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl bg-[var(--panel-3)] border border-[var(--border-strong)] px-4 py-2.5 text-sm text-[var(--text)] leading-relaxed">
                 {msg.content}
               </div>
             </div>
@@ -159,10 +164,27 @@ export const ActiveThread = ({ messages = [] }) => {
                   </>
                 )}
               </button>
+              <button
+                onClick={() => {
+                  const blob = new Blob([msg.content || ''], { type: 'text/markdown;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `cypher-answer-${idx + 1}.md`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition-all py-1 px-2 rounded-lg hover:bg-white/[0.08] border border-transparent hover:border-white/10 cursor-pointer"
+                title="Export response as Markdown"
+              >
+                <Download className="w-3.5 h-3.5 text-zinc-400" />
+                <span className="text-[11px]">Export .md</span>
+              </button>
             </div>
           </div>
         );
       })}
+      <div ref={bottomRef} />
     </div>
   );
 };

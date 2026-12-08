@@ -124,7 +124,7 @@ export const ChatSidebar = ({
             </button>
 
             {isOpen && (
-              <span className="font-bold text-base tracking-tight bg-gradient-to-r from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent truncate pr-2">
+              <span className="font-bold text-base tracking-tight text-white truncate pr-2">
                 Cypher
               </span>
             )}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Github, GitBranch, Loader2 } from 'lucide-react'
+import { GitFork as Github, GitBranch, Loader2 } from 'lucide-react'
 import { Button, FieldError, Input, Modal } from '@/components/ui'
 import { useGithubImport } from '@/hooks/queries'
 import { getErrorMessage } from '@/lib/api'

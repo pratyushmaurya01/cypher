@@ -177,6 +177,10 @@ class ChatRequest(BaseModel):
         max_length=2000,
         description="Natural-language question about the repository (English / Hindi / Hinglish).",
     )
+    chat_id: int | None = Field(
+        default=None,
+        description="Optional ChatSession ID for multi-chat isolation within a repository.",
+    )
 
 
 class ChatResponse(BaseModel):

@@ -1,0 +1,152 @@
+{
+  "database": {
+    "engine": "postgresql",
+    "family": "rdbms",
+    "orm": "django",
+    "confidence": "high",
+    "evidence": [
+      { "kind": "dependency", "detail": "psycopg2-binary", "file_path": "requirements.txt", "line": 7 },
+      { "kind": "setting", "detail": "DATABASES['default']['ENGINE'] = django.db.backends.postgresql", "file_path": "hospital/settings.py", "line": 82 }
+    ],
+    "not_found": ["mongodb", "redis", "sqlite", "raw_sql"],
+    "migrations": 3
+  },
+  "tables": [
+    {
+      "id": "tbl:accounts_user",
+      "name": "accounts_user",
+      "model_class": "User",
+      "node_id": "cls:accounts/models.py:User",
+      "file_path": "accounts/models.py",
+      "start_line": 6,
+      "end_line": 22,
+      "fields": [
+        { "name": "id", "type": "int", "pk": true },
+        { "name": "email", "type": "str", "nullable": false },
+        { "name": "role", "type": "str", "nullable": false }
+      ],
+      "written_by": [{ "qualified_name": "accounts.views.register_user", "file_path": "accounts/views.py", "start_line": 14 }],
+      "read_by": [{ "qualified_name": "accounts.views.profile", "file_path": "accounts/views.py", "start_line": 42 }],
+      "referenced_by": ["tbl:patients_patient", "tbl:doctors_doctor"]
+    },
+    {
+      "id": "tbl:patients_patient",
+      "name": "patients_patient",
+      "model_class": "Patient",
+      "node_id": "cls:patients/models.py:Patient",
+      "file_path": "patients/models.py",
+      "start_line": 8,
+      "end_line": 25,
+      "fields": [
+        { "name": "id", "type": "int", "pk": true },
+        { "name": "user_id", "type": "int", "fk_to": "tbl:accounts_user.id", "nullable": false },
+        { "name": "dob", "type": "date" },
+        { "name": "insurance_id", "type": "str" }
+      ],
+      "written_by": [{ "qualified_name": "patients.views.register_patient", "file_path": "patients/views.py", "start_line": 18 }],
+      "read_by": [{ "qualified_name": "appointments.services.create_appointment", "file_path": "appointments/services.py", "start_line": 21 }],
+      "referenced_by": ["tbl:appointments_appointment", "tbl:billing_bill"]
+    },
+    {
+      "id": "tbl:doctors_doctor",
+      "name": "doctors_doctor",
+      "model_class": "Doctor",
+      "node_id": "cls:doctors/models.py:Doctor",
+      "file_path": "doctors/models.py",
+      "start_line": 8,
+      "end_line": 24,
+      "fields": [
+        { "name": "id", "type": "int", "pk": true },
+        { "name": "user_id", "type": "int", "fk_to": "tbl:accounts_user.id", "nullable": false },
+        { "name": "specialty", "type": "str" }
+      ],
+      "written_by": [{ "qualified_name": "doctors.views.update_schedule", "file_path": "doctors/views.py", "start_line": 29 }],
+      "read_by": [{ "qualified_name": "doctors.views.doctor_list", "file_path": "doctors/views.py", "start_line": 10 }],
+      "referenced_by": ["tbl:appointments_appointment", "tbl:pharmacy_prescription"]
+    },
+    {
+      "id": "tbl:appointments_appointment",
+      "name": "appointments_appointment",
+      "model_class": "Appointment",
+      "node_id": "cls:appointments/models.py:Appointment",
+      "file_path": "appointments/models.py",
+      "start_line": 10,
+      "end_line": 31,
+      "fields": [
+        { "name": "id", "type": "int", "pk": true },
+        { "name": "patient_id", "type": "int", "fk_to": "tbl:patients_patient.id", "nullable": false },
+        { "name": "doctor_id", "type": "int", "fk_to": "tbl:doctors_doctor.id", "nullable": false },
+        { "name": "slot", "type": "datetime" },
+        { "name": "status", "type": "str" }
+      ],
+      "written_by": [{ "qualified_name": "appointments.services.create_appointment", "file_path": "appointments/services.py", "start_line": 21 }],
+      "read_by": [{ "qualified_name": "appointments.views.appointment_list", "file_path": "appointments/views.py", "start_line": 12 }],
+      "referenced_by": ["tbl:billing_bill", "tbl:pharmacy_prescription"]
+    },
+    {
+      "id": "tbl:billing_bill",
+      "name": "billing_bill",
+      "model_class": "Bill",
+      "node_id": "cls:billing/models.py:Bill",
+      "file_path": "billing/models.py",
+      "start_line": 9,
+      "end_line": 28,
+      "fields": [
+        { "name": "id", "type": "int", "pk": true },
+        { "name": "appointment_id", "type": "int", "fk_to": "tbl:appointments_appointment.id", "nullable": false },
+        { "name": "patient_id", "type": "int", "fk_to": "tbl:patients_patient.id", "nullable": false },
+        { "name": "amount", "type": "decimal" },
+        { "name": "paid", "type": "bool" }
+      ],
+      "written_by": [{ "qualified_name": "billing.services.create_invoice", "file_path": "billing/services.py", "start_line": 15 }],
+      "read_by": [{ "qualified_name": "billing.views.invoice_detail", "file_path": "billing/views.py", "start_line": 22 }],
+      "referenced_by": []
+    },
+    {
+      "id": "tbl:pharmacy_prescription",
+      "name": "pharmacy_prescription",
+      "model_class": "Prescription",
+      "node_id": "cls:pharmacy/models.py:Prescription",
+      "file_path": "pharmacy/models.py",
+      "start_line": 7,
+      "end_line": 24,
+      "fields": [
+        { "name": "id", "type": "int", "pk": true },
+        { "name": "appointment_id", "type": "int", "fk_to": "tbl:appointments_appointment.id", "nullable": false },
+        { "name": "doctor_id", "type": "int", "fk_to": "tbl:doctors_doctor.id", "nullable": false },
+        { "name": "medication", "type": "str" }
+      ],
+      "written_by": [{ "qualified_name": "pharmacy.views.issue_prescription", "file_path": "pharmacy/views.py", "start_line": 19 }],
+      "read_by": [],
+      "referenced_by": []
+    },
+    {
+      "id": "tbl:records_medicalrecord",
+      "name": "records_medicalrecord",
+      "model_class": "MedicalRecord",
+      "node_id": "cls:records/models.py:MedicalRecord",
+      "file_path": "records/models.py",
+      "start_line": 5,
+      "end_line": 20,
+      "fields": [
+        { "name": "id", "type": "int", "pk": true },
+        { "name": "patient_id", "type": "int", "fk_to": "tbl:patients_patient.id", "nullable": false },
+        { "name": "notes", "type": "text" }
+      ],
+      "written_by": [{ "qualified_name": "records.views.add_note", "file_path": "records/views.py", "start_line": 12 }],
+      "read_by": [{ "qualified_name": "records.views.history", "file_path": "records/views.py", "start_line": 30 }],
+      "referenced_by": []
+    }
+  ],
+  "relations": [
+    { "from_table": "tbl:patients_patient", "from_field": "user_id", "to_table": "tbl:accounts_user", "to_field": "id", "cardinality": "one_to_one" },
+    { "from_table": "tbl:doctors_doctor", "from_field": "user_id", "to_table": "tbl:accounts_user", "to_field": "id", "cardinality": "one_to_one" },
+    { "from_table": "tbl:appointments_appointment", "from_field": "patient_id", "to_table": "tbl:patients_patient", "to_field": "id", "cardinality": "many_to_one" },
+    { "from_table": "tbl:appointments_appointment", "from_field": "doctor_id", "to_table": "tbl:doctors_doctor", "to_field": "id", "cardinality": "many_to_one" },
+    { "from_table": "tbl:billing_bill", "from_field": "appointment_id", "to_table": "tbl:appointments_appointment", "to_field": "id", "cardinality": "many_to_one" },
+    { "from_table": "tbl:billing_bill", "from_field": "patient_id", "to_table": "tbl:patients_patient", "to_field": "id", "cardinality": "many_to_one" },
+    { "from_table": "tbl:pharmacy_prescription", "from_field": "appointment_id", "to_table": "tbl:appointments_appointment", "to_field": "id", "cardinality": "many_to_one" },
+    { "from_table": "tbl:pharmacy_prescription", "from_field": "doctor_id", "to_table": "tbl:doctors_doctor", "to_field": "id", "cardinality": "many_to_one" },
+    { "from_table": "tbl:records_medicalrecord", "from_field": "patient_id", "to_table": "tbl:patients_patient", "to_field": "id", "cardinality": "many_to_one" }
+  ]
+}

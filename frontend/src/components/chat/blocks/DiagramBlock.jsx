@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import mermaid from 'mermaid';
-import { Network, AlertCircle, Copy, Check, Eye, Code2, RefreshCw } from 'lucide-react';
+import { Network, AlertCircle, Copy, Check, Eye, Code2, RefreshCw, Maximize2, X } from 'lucide-react';
 
 // Initialize mermaid once with our dark theme
 mermaid.initialize({
@@ -53,6 +54,20 @@ export const repairMermaidCode = (raw) => {
     }
   );
 
+  // Convert single-quoted node labels ['...'], {'...'}, ('...') to double-quoted
+  cleaned = cleaned.replace(/\['([^'\n]+)'\]/g, '["$1"]');
+  cleaned = cleaned.replace(/\{'([^'\n]+)'\}/g, '{"$1"}');
+  cleaned = cleaned.replace(/\('([^'\n]+)'\)/g, '("$1")');
+
+  // Quote edge labels |...| that contain special chars like () or / if not already quoted
+  cleaned = cleaned.replace(/\|([^|"\n]+)\|/g, (m, label) => {
+    const trimmed = label.trim();
+    if (/[()\/]/.test(trimmed)) {
+      return `|"${trimmed}"|`;
+    }
+    return m;
+  });
+
   return cleaned;
 };
 
@@ -67,6 +82,7 @@ export const DiagramBlock = ({
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState('visual'); // 'visual' | 'code'
   const [retryCount, setRetryCount] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const repairedCode = repairMermaidCode(code);
 
@@ -164,6 +180,15 @@ export const DiagramBlock = ({
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           </button>
+          {svgContent && (
+            <button
+              onClick={() => setIsFullscreen(true)}
+              className="flex items-center gap-1 text-xs text-zinc-400 hover:text-white px-2 py-0.5 rounded hover:bg-white/[0.08] transition-colors cursor-pointer"
+              title="Open diagram in fullscreen"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -217,6 +242,32 @@ export const DiagramBlock = ({
           </div>
         )}
       </div>
+
+      {/* Fullscreen Diagram Modal (rendered via Portal on document.body) */}
+      {isFullscreen && svgContent && createPortal(
+        <div className="fixed inset-0 z-[9999] flex flex-col bg-black/95 backdrop-blur-md p-4 sm:p-8">
+          <div className="flex items-center justify-between pb-4 border-b border-white/15">
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Network className="w-4 h-4 text-zinc-300" />
+              <span>{title || 'Visual Architecture / Flow Diagram'}</span>
+            </div>
+            <button
+              onClick={() => setIsFullscreen(false)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white border border-white/15 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span>Close</span>
+            </button>
+          </div>
+          <div className="flex-1 overflow-auto flex items-center justify-center p-4">
+            <div
+              className="w-full h-full flex items-center justify-center [&_svg]:max-w-full [&_svg]:max-h-full [&_svg]:w-auto [&_svg]:h-auto"
+              dangerouslySetInnerHTML={{ __html: svgContent }}
+            />
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };

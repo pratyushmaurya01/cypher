@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { apiUrl } from '../../config/api';
+import { apiUrl, authFetch } from '../../config/api';
 import { 
   X, 
   UploadCloud, 
@@ -71,7 +71,7 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
         // Upload and trigger real AST + Neo4j + ChromaDB analysis
         setProgressStep('Parsing AST syntax trees & extracting symbols...');
         
-        const response = await fetch(apiUrl('/api/v1/repository/upload-and-analyze'), {
+        const response = await authFetch('/api/v1/repository/upload-and-analyze', {
           method: 'POST',
           body: formData,
         });
@@ -98,44 +98,40 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
         }, 500);
 
       } catch (err) {
-        // Fallback for simulation if backend is not yet started or returns connection issue
-        console.warn('Real API failed, fallback to simulated analysis:', err);
-        setProgressStep('Parsing AST nodes & building Neo4j Graph...');
-        
-        setTimeout(() => {
-          setProgressStep('Generating ChromaDB Vector Embeddings...');
-          setTimeout(() => {
-            setIsProcessing(false);
-            const repoName = selectedFile ? selectedFile.name.replace('.zip', '') : 'sample-repo';
-            onUploadSuccess({
-              id: `repo_${Date.now().toString(16)}`,
-              name: repoName,
-              pyCount: 14,
-              nodes: 142,
-              edges: 280,
-            });
-            onClose();
-          }, 1200);
-        }, 1200);
+        setIsProcessing(false);
+        setProgressStep('');
+        setErrorMsg(err.message || 'Upload or analysis failed. Please check the ZIP file and backend logs.');
       }
     } else {
-      // GitHub repo tab
-      setProgressStep('Cloning GitHub repository...');
-      setTimeout(() => {
-        setProgressStep('Scanning Python AST & mapping dependencies...');
-        setTimeout(() => {
-          setIsProcessing(false);
-          const cleanName = githubUrl.split('/').pop()?.replace('.git', '') || 'github-repo';
-          onUploadSuccess({
-            id: `repo_${Date.now().toString(16)}`,
-            name: cleanName,
-            pyCount: 22,
-            nodes: 210,
-            edges: 430,
-          });
-          onClose();
-        }, 1400);
-      }, 1200);
+      // Real GitHub repo import via FastAPI
+      try {
+        setProgressStep('Cloning & analyzing GitHub repository...');
+        const response = await authFetch('/api/v1/repository/import-github', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: githubUrl.trim() }),
+        });
+
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          throw new Error(errData.detail || `GitHub import failed with status ${response.status}`);
+        }
+
+        const data = await response.json();
+        setIsProcessing(false);
+        onUploadSuccess({
+          id: data.repository_id,
+          name: data.repository_name || githubUrl.split('/').pop()?.replace('.git', '') || 'github-repo',
+          pyCount: data.summary?.python_files_analyzed || 0,
+          nodes: data.summary?.nodes_created || 0,
+          edges: data.summary?.relationships_created || 0,
+        });
+        onClose();
+      } catch (err) {
+        setIsProcessing(false);
+        setProgressStep('');
+        setErrorMsg(err.message || 'GitHub import failed.');
+      }
     }
   };
 

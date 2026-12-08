@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-import React, { useState } from 'react';
-=======
 import React, { useState, useEffect } from 'react';
->>>>>>> f596bdf79fd8cf3e01d4fad869e44f4c64a5f896
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
@@ -11,58 +7,6 @@ import { Features } from './components/Features';
 import { HowItWorks } from './components/HowItWorks';
 import { ArchitecturePreview, WhyCypher } from './components/Architecture';
 import { CtaAndFooter } from './components/CtaAndFooter';
-<<<<<<< HEAD
-import { AuthPage } from './pages/AuthPage';
-import { DashboardPage } from './pages/DashboardPage';
-
-function AppContent() {
-  const { user } = useAuth();
-  const [view, setView] = useState('landing'); // 'landing' | 'auth' | 'workspace'
-
-  if (view === 'auth') {
-    return (
-      <AuthPage
-        onBack={() => setView('landing')}
-        onSuccess={() => setView('workspace')}
-      />
-    );
-  }
-
-  if (view === 'workspace') {
-    if (!user) {
-      return (
-        <AuthPage
-          onBack={() => setView('landing')}
-          onSuccess={() => setView('workspace')}
-        />
-      );
-    }
-    return <DashboardPage onGoHome={() => setView('landing')} />;
-  }
-
-  return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] transition-colors selection:bg-indigo-500 selection:text-white">
-      <Navbar />
-      <div className="fixed bottom-6 right-6 z-50">
-        <button
-          type="button"
-          onClick={() => setView(user ? 'workspace' : 'auth')}
-          className="px-5 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/30 transition-all"
-        >
-          {user ? 'Open Workspace →' : 'Launch Cypher App →'}
-        </button>
-      </div>
-      <main>
-        <Hero />
-        <Features />
-        <HowItWorks />
-        <ArchitecturePreview />
-        <WhyCypher />
-        <CtaAndFooter />
-      </main>
-    </div>
-  );
-=======
 import { ChatWorkspace } from './components/chat/ChatWorkspace';
 
 function getInitialMode() {
@@ -73,7 +17,6 @@ function getInitialMode() {
     return 'chat';
   }
   return 'landing';
->>>>>>> f596bdf79fd8cf3e01d4fad869e44f4c64a5f896
 }
 
 export function App() {
@@ -110,11 +53,6 @@ export function App() {
 
   return (
     <ThemeProvider>
-<<<<<<< HEAD
-      <AuthProvider>
-        <AppContent />
-      </AuthProvider>
-=======
       {currentMode === 'chat' ? (
         <ChatWorkspace onBackToLanding={navigateToLanding} />
       ) : (
@@ -130,7 +68,6 @@ export function App() {
           </main>
         </div>
       )}
->>>>>>> f596bdf79fd8cf3e01d4fad869e44f4c64a5f896
     </ThemeProvider>
   );
 }

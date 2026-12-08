@@ -305,6 +305,8 @@ async def upload_and_analyze(
                 neo4j_client,
                 repository_id=repo_id,
                 clear_existing=True,
+                db=db,
+                version=next_version,
             )
 
             returned_id = result.get("repository_id")
@@ -786,7 +788,14 @@ def delete_repository(
         except Exception as exc:
             logger.error("Failed to delete Neo4j graph for repository '%s': %s", repository_id, exc)
 
-    # 2. PostgreSQL cascade removal
+    # 2. PostgreSQL / SQLite cascade removal (repo + chat sessions/messages)
+    from cypher.db.models import ChatSession
+    for chat_session in (
+        db.query(ChatSession)
+        .filter(ChatSession.repository_id == repository_id)
+        .all()
+    ):
+        db.delete(chat_session)
     db.delete(repo)
     db.commit()
     logger.info("Deleted database record for repository '%s'", repository_id)

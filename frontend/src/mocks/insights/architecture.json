@@ -1,0 +1,74 @@
+{
+  "repository_id": "repo_hospital_mgmt",
+  "level": "files",
+  "summary": {
+    "total_entities": 186,
+    "total_relations": 261,
+    "visible_nodes": 17,
+    "visible_edges": 20,
+    "hidden": {
+      "tests": 24,
+      "migrations": 6,
+      "init_files": 9,
+      "trivial_functions": 31,
+      "structural_edges": 123,
+      "external_collapsed": 18
+    }
+  },
+  "layers": [
+    { "id": "url", "label": "URLs", "order": 0 },
+    { "id": "view", "label": "Views", "order": 1 },
+    { "id": "service", "label": "Services", "order": 2 },
+    { "id": "model", "label": "Models", "order": 3 },
+    { "id": "database", "label": "Database", "order": 4 }
+  ],
+  "nodes": [
+    { "id": "mod:appointments/urls.py", "kind": "file", "label": "urls.py", "path": "appointments/urls.py", "layer": "url", "group": "appointments", "row": 0, "importance": 75, "metrics": { "routes": 6 }, "badges": ["URL"], "summary": "Routes /appointments/* endpoints to booking and scheduling views.", "expandable": false, "on_path_to_db": true },
+    { "id": "mod:appointments/views.py", "kind": "file", "label": "views.py", "path": "appointments/views.py", "layer": "view", "group": "appointments", "row": 0, "importance": 82, "metrics": { "routes": 6, "functions": 9, "hidden_functions": 3 }, "badges": ["View"], "summary": "Handles booking, listing and cancelling appointments. Validates AppointmentForm and delegates to services.", "expandable": true, "on_path_to_db": true },
+    { "id": "mod:appointments/services.py", "kind": "file", "label": "services.py", "path": "appointments/services.py", "layer": "service", "group": "appointments", "row": 0, "importance": 88, "metrics": { "functions": 7 }, "badges": ["Service"], "summary": "Core scheduling logic: slot availability checks, conflict detection, and appointment creation.", "expandable": true, "on_path_to_db": true },
+    { "id": "cls:appointments/models.py:Appointment", "kind": "model", "label": "Appointment", "path": "appointments/models.py", "layer": "model", "group": "appointments", "row": 0, "importance": 90, "metrics": { "fields": 5, "fk": 2 }, "badges": ["Model"], "summary": "Stores scheduled patient-doctor visits with slot time, status, and reason.", "expandable": false, "on_path_to_db": true },
+
+    { "id": "mod:patients/urls.py", "kind": "file", "label": "urls.py", "path": "patients/urls.py", "layer": "url", "group": "patients", "row": 0, "importance": 70, "metrics": { "routes": 4 }, "badges": ["URL"], "summary": "Patient registration and profile routes.", "expandable": false, "on_path_to_db": true },
+    { "id": "mod:patients/views.py", "kind": "file", "label": "views.py", "path": "patients/views.py", "layer": "view", "group": "patients", "row": 0, "importance": 74, "metrics": { "routes": 4, "functions": 5 }, "badges": ["View"], "summary": "Patient intake, medical history view, and profile updates.", "expandable": true, "on_path_to_db": true },
+    { "id": "cls:patients/models.py:Patient", "kind": "model", "label": "Patient", "path": "patients/models.py", "layer": "model", "group": "patients", "row": 0, "importance": 85, "metrics": { "fields": 7, "fk": 1 }, "badges": ["Model"], "summary": "Patient demographics, insurance ID, and link to User account.", "expandable": false, "on_path_to_db": true },
+
+    { "id": "mod:doctors/urls.py", "kind": "file", "label": "urls.py", "path": "doctors/urls.py", "layer": "url", "group": "doctors", "row": 0, "importance": 68, "metrics": { "routes": 4 }, "badges": ["URL"], "summary": "Doctor directory and availability routes.", "expandable": false, "on_path_to_db": true },
+    { "id": "mod:doctors/views.py", "kind": "file", "label": "views.py", "path": "doctors/views.py", "layer": "view", "group": "doctors", "row": 0, "importance": 72, "metrics": { "routes": 4, "functions": 6 }, "badges": ["View"], "summary": "Lists doctors by specialty and manages shift schedules.", "expandable": true, "on_path_to_db": true },
+    { "id": "cls:doctors/models.py:Doctor", "kind": "model", "label": "Doctor", "path": "doctors/models.py", "layer": "model", "group": "doctors", "row": 0, "importance": 84, "metrics": { "fields": 6, "fk": 1 }, "badges": ["Model"], "summary": "Doctor profile, specialty, and department.", "expandable": false, "on_path_to_db": true },
+
+    { "id": "mod:billing/urls.py", "kind": "file", "label": "urls.py", "path": "billing/urls.py", "layer": "url", "group": "billing", "row": 0, "importance": 65, "metrics": { "routes": 5 }, "badges": ["URL"], "summary": "Invoice and payment endpoints.", "expandable": false, "on_path_to_db": true },
+    { "id": "mod:billing/views.py", "kind": "file", "label": "views.py", "path": "billing/views.py", "layer": "view", "group": "billing", "row": 0, "importance": 69, "metrics": { "routes": 5, "functions": 6 }, "badges": ["View"], "summary": "Generates invoices and records payments.", "expandable": true, "on_path_to_db": true },
+    { "id": "mod:billing/services.py", "kind": "file", "label": "services.py", "path": "billing/services.py", "layer": "service", "group": "billing", "row": 0, "importance": 76, "metrics": { "functions": 4 }, "badges": ["Service"], "summary": "Calculates visit charges, insurance coverage, and tax.", "expandable": true, "on_path_to_db": true },
+    { "id": "cls:billing/models.py:Bill", "kind": "model", "label": "Bill", "path": "billing/models.py", "layer": "model", "group": "billing", "row": 0, "importance": 80, "metrics": { "fields": 6, "fk": 2 }, "badges": ["Model"], "summary": "Invoice linked to an Appointment and Patient.", "expandable": false, "on_path_to_db": true },
+
+    { "id": "db:default", "kind": "database", "label": "PostgreSQL", "layer": "database", "group": "db", "row": 0, "importance": 95, "metrics": { "tables": 7, "relations": 9 }, "badges": ["detected"], "summary": "Primary relational database (Django ORM).", "expandable": false, "on_path_to_db": true },
+    { "id": "ext:all", "kind": "external_group", "label": "External", "layer": "external", "group": "ext", "row": 1, "importance": 40, "metrics": { "raw": 18, "packages": 6 }, "badges": ["6 pkgs"], "summary": "Collapsed third-party packages (django, psycopg2, celery, etc.).", "expandable": true },
+    { "id": "more:models", "kind": "more_group", "label": "+3 more models", "layer": "model", "group": "billing", "row": 1, "importance": 45, "metrics": { "count": 3 }, "badges": ["Collapsed"], "summary": "User, Prescription, and MedicalRecord models.", "expandable": true }
+  ],
+  "edges": [
+    { "id": "e1", "source": "mod:appointments/urls.py", "target": "mod:appointments/views.py", "type": "routes_to", "weight": 6 },
+    { "id": "e2", "source": "mod:appointments/views.py", "target": "mod:appointments/services.py", "type": "calls", "weight": 9 },
+    { "id": "e3", "source": "mod:appointments/services.py", "target": "cls:appointments/models.py:Appointment", "type": "orm", "weight": 4 },
+    { "id": "e4", "source": "cls:appointments/models.py:Appointment", "target": "db:default", "type": "stored_in", "weight": 1 },
+
+    { "id": "e5", "source": "mod:patients/urls.py", "target": "mod:patients/views.py", "type": "routes_to", "weight": 4 },
+    { "id": "e6", "source": "mod:patients/views.py", "target": "cls:patients/models.py:Patient", "type": "orm", "weight": 3 },
+    { "id": "e7", "source": "cls:patients/models.py:Patient", "target": "db:default", "type": "stored_in", "weight": 1 },
+
+    { "id": "e8", "source": "mod:doctors/urls.py", "target": "mod:doctors/views.py", "type": "routes_to", "weight": 4 },
+    { "id": "e9", "source": "mod:doctors/views.py", "target": "cls:doctors/models.py:Doctor", "type": "orm", "weight": 3 },
+    { "id": "e10", "source": "cls:doctors/models.py:Doctor", "target": "db:default", "type": "stored_in", "weight": 1 },
+
+    { "id": "e11", "source": "mod:billing/urls.py", "target": "mod:billing/views.py", "type": "routes_to", "weight": 5 },
+    { "id": "e12", "source": "mod:billing/views.py", "target": "mod:billing/services.py", "type": "calls", "weight": 5 },
+    { "id": "e13", "source": "mod:billing/services.py", "target": "cls:billing/models.py:Bill", "type": "orm", "weight": 3 },
+    { "id": "e14", "source": "cls:billing/models.py:Bill", "target": "db:default", "type": "stored_in", "weight": 1 },
+
+    { "id": "e15", "source": "mod:appointments/services.py", "target": "cls:doctors/models.py:Doctor", "type": "orm", "weight": 2 },
+    { "id": "e16", "source": "mod:appointments/services.py", "target": "cls:patients/models.py:Patient", "type": "orm", "weight": 2 },
+    { "id": "e17", "source": "mod:billing/services.py", "target": "cls:appointments/models.py:Appointment", "type": "orm", "weight": 2 },
+    { "id": "e18", "source": "more:models", "target": "db:default", "type": "stored_in", "weight": 3 },
+    { "id": "e19", "source": "mod:appointments/views.py", "target": "ext:all", "type": "imports", "weight": 2 },
+    { "id": "e20", "source": "mod:billing/services.py", "target": "ext:all", "type": "imports", "weight": 2 }
+  ]
+}

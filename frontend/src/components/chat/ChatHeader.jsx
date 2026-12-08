@@ -4,11 +4,14 @@ import {
   Sun, 
   Moon,
   FolderGit2,
-  CheckCircle2
+  CheckCircle2,
+  Trash2,
+  LogIn,
+  LogOut
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
-export const ChatHeader = ({ activeProject, onBackToLanding }) => {
+export const ChatHeader = ({ activeProject, onBackToLanding, onClearChat, authEmail, onOpenAuth, onLogout }) => {
   const { theme, toggleTheme } = useTheme();
 
   return (
@@ -41,8 +44,42 @@ export const ChatHeader = ({ activeProject, onBackToLanding }) => {
         </div>
       </div>
 
-      {/* Right: Theme Toggle */}
+      {/* Right: Clear Chat & Theme Toggle */}
       <div className="flex items-center gap-2">
+        {activeProject && onClearChat && (
+          <button
+            onClick={onClearChat}
+            className="flex items-center gap-1.5 text-xs text-zinc-300 hover:text-red-300 px-2.5 py-1.5 rounded-lg border border-white/15 hover:border-red-400/40 bg-white/[0.04] hover:bg-red-500/10 transition-all cursor-pointer"
+            title="Clear chat history for this repository"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Clear Chat</span>
+          </button>
+        )}
+        {authEmail ? (
+          <div className="flex items-center gap-1.5">
+            <span className="hidden md:inline text-[11px] text-zinc-300 bg-white/[0.06] border border-white/15 px-2 py-1 rounded-lg">
+              {authEmail}
+            </span>
+            <button
+              onClick={onLogout}
+              className="flex items-center gap-1 text-xs text-zinc-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-white/15 hover:border-white/35 bg-white/[0.04] hover:bg-white/[0.1] transition-all cursor-pointer"
+              title="Log out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={onOpenAuth}
+            className="flex items-center gap-1.5 text-xs text-zinc-200 hover:text-white px-2.5 py-1.5 rounded-lg border border-white/20 hover:border-white/40 bg-white/[0.06] hover:bg-white/[0.12] transition-all cursor-pointer"
+            title="Optional Sign In / Register"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Sign In</span>
+          </button>
+        )}
         <button 
           onClick={toggleTheme}
           className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.08] border border-transparent hover:border-white/10 transition-all cursor-pointer"
