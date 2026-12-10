@@ -17,7 +17,7 @@ from alembic import command
 from alembic.config import Config
 from cypher.config import get_settings
 from cypher.core.security import create_access_token, hash_password
-from cypher.db.models import Base, RepositoryMetadata, User
+from cypher.db.models import Base, RepositoryInsights, RepositoryMetadata, User
 from cypher.db.session import get_db
 from cypher.main import create_app
 from cypher.services.source_code_service import SourceCodeService
@@ -159,3 +159,38 @@ class TestPhase2LifecycleAndMigrations:
         # Repository must still exist in DB
         repo_record = db_session.query(RepositoryMetadata).filter_by(repository_id=repo_id).first()
         assert repo_record is not None
+
+    def test_owner_can_restore_legacy_map_and_delete_repository(self, client_and_users, db_session):
+        client, _, _, owner_headers, other_headers = client_and_users
+        files = {"file": ("map.zip", _make_zip({"main.py": "def testable(): return True\n"}), "application/zip")}
+        upload = client.post("/api/v1/repository/upload-and-analyze", headers=owner_headers, files=files)
+        assert upload.status_code == 200
+        repo_id = upload.json()["repository_id"]
+
+        # An already-analyzed snapshot can predate the insights row.
+        record = db_session.query(RepositoryInsights).filter_by(repository_id=repo_id).one()
+        db_session.delete(record)
+        db_session.commit()
+
+        map_url = "/api/v1/graph/insights/system-map"
+        params = {"repository_id": repo_id}
+        assert client.get(map_url, params=params, headers=other_headers).status_code == 403
+        assert client.get(map_url, params=params).status_code == 401
+        assert client.get("/api/v1/repository/my-repositories", headers={"Authorization": "Bearer invalid"}).status_code == 401
+
+        restored = client.get(map_url, params=params, headers=owner_headers)
+        assert restored.status_code == 200
+        assert restored.headers.get("X-Request-ID")
+        assert db_session.query(RepositoryInsights).filter_by(repository_id=repo_id).count() == 1
+        assert client.get(f"/api/v1/chat/{repo_id}/sessions", headers=owner_headers).status_code == 200
+        assert client.get(f"/api/v1/chat/{repo_id}/sessions", headers=other_headers).status_code == 403
+
+        route = f"/api/v1/repository/{repo_id}"
+        graph = client.app.state.neo4j_client
+        graph.execute_write.side_effect = RuntimeError("test Neo4j outage")
+        assert client.delete(route, headers=owner_headers).status_code == 503
+        assert client.get(route, headers=owner_headers).status_code == 200
+        graph.execute_write.side_effect = None
+        assert client.delete(route, headers=owner_headers).status_code == 200
+        assert db_session.query(RepositoryInsights).filter_by(repository_id=repo_id).count() == 0
+        assert client.get(map_url, params=params, headers=owner_headers).status_code == 404

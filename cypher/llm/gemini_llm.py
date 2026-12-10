@@ -98,6 +98,9 @@ class GeminiClient:
             understanding = QueryUnderstanding.model_validate(data)
             _sanitize_understanding(understanding)
             return understanding
+        except json.JSONDecodeError as exc:
+            logger.warning("Gemini query understanding returned invalid JSON at position %d", exc.pos)
+            raise GeminiLLMError("Query understanding returned invalid JSON.") from exc
         except Exception as exc:
             logger.error("LangChain understand_query failed: %s", exc)
             raise GeminiLLMError(f"Query understanding failed: {exc}") from exc

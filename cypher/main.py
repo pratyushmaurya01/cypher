@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from time import perf_counter
 from typing import AsyncIterator
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,6 +29,7 @@ from cypher.db.session import init_db
 from cypher.graph.neo4j_client import Neo4jClient, Neo4jConfig
 
 logger = logging.getLogger(__name__)
+api_logger = logging.getLogger("uvicorn.error").getChild("cypher_api")
 
 
 @asynccontextmanager
@@ -98,6 +101,28 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def log_api_request(request: Request, call_next):
+        if not request.url.path.startswith("/api/v1/"):
+            return await call_next(request)
+        started = perf_counter()
+        request_id = uuid4().hex
+        response_status = 500
+        try:
+            response = await call_next(request)
+            response_status = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            return response
+        finally:
+            route = getattr(request.scope.get("route"), "path", "<unmatched>")
+            repo = request.path_params.get("repository_id") or request.query_params.get("repository_id")
+            level = logging.WARNING if response_status >= 400 else logging.INFO
+            api_logger.log(
+                level, "request_id=%s method=%s route=%s repository_id=%r status=%d duration_ms=%.1f",
+                request_id, request.method, route, repo[:80] if repo else None,
+                response_status, (perf_counter() - started) * 1000,
+            )
 
     # Mount all API routes under /api/v1
     app.include_router(api_router, prefix="/api/v1")

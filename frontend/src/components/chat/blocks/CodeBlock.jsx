@@ -19,42 +19,42 @@ export const CodeBlock = ({
   const codeLines = code.split('\n');
 
   return (
-    <div className="my-3 rounded-xl overflow-hidden border border-white/20 bg-black/40 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(255,255,255,0.25)] transition-all">
+    <div className="my-3 rounded-xl overflow-hidden glass transition-all">
       {/* Top Header Bar */}
-      <div className="flex items-center justify-between px-3.5 py-2 border-b border-white/[0.12] bg-white/[0.04]">
+      <div className="flex items-center justify-between px-3.5 py-2 border-b border-[var(--border)] bg-[var(--glass-inset)]">
         <div className="flex items-center gap-2 truncate min-w-0">
-          <div className="w-5 h-5 rounded flex items-center justify-center bg-white/[0.08] text-zinc-300">
+          <div className="w-5 h-5 rounded flex items-center justify-center bg-[var(--glass-inset)] text-[var(--text-2)]">
             {file_path ? <FileCode2 className="w-3.5 h-3.5" /> : <Terminal className="w-3.5 h-3.5" />}
           </div>
           {file_path ? (
-            <span className="font-mono text-xs text-zinc-200 font-medium truncate">
+            <span className="font-mono text-xs text-[var(--text)] font-medium truncate">
               {file_path}
             </span>
           ) : (
-            <span className="font-mono text-xs text-zinc-400 uppercase tracking-wider">
+            <span className="font-mono text-xs text-[var(--text-3)] uppercase tracking-wider">
               {language}
             </span>
           )}
           {lines && (
-            <span className="text-[10px] font-mono text-zinc-400 bg-white/[0.06] border border-white/10 px-1.5 py-0.5 rounded">
+            <span className="text-[10px] font-mono text-[var(--text-3)] bg-[var(--glass-inset)] border border-[var(--border)] px-1.5 py-0.5 rounded">
               Lines {lines}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-wider bg-white/[0.05] px-1.5 py-0.5 rounded border border-white/10">
+          <span className="text-[10px] font-mono text-[var(--text-3)] uppercase tracking-wider bg-[var(--glass-inset)] px-1.5 py-0.5 rounded border border-[var(--border)]">
             {language}
           </span>
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1 text-xs text-zinc-400 hover:text-white px-2 py-1 rounded hover:bg-white/[0.1] border border-transparent hover:border-white/20 transition-all cursor-pointer"
+            className="flex items-center gap-1 text-xs text-[var(--text-3)] hover:text-[var(--text)] px-2 py-1 rounded hover:bg-[var(--panel-hover)] border border-transparent hover:border-[var(--border-strong)] transition-all cursor-pointer"
             title="Copy code snippet"
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-[11px] text-emerald-400">Copied</span>
+                <Check className="w-3.5 h-3.5 text-[var(--success)]" />
+                <span className="text-[11px] text-[var(--success)]">Copied</span>
               </>
             ) : (
               <>
@@ -71,11 +71,11 @@ export const CodeBlock = ({
         <table className="w-full border-collapse">
           <tbody>
             {codeLines.map((line, idx) => (
-              <tr key={idx} className="hover:bg-white/[0.03] transition-colors">
-                <td className="w-8 pr-3 text-right text-zinc-600 select-none text-[11px] align-top">
+              <tr key={idx} className="hover:bg-[var(--glass-inset)] transition-colors">
+                <td className="w-8 pr-3 text-right text-[var(--text-4)] select-none text-[11px] align-top">
                   {idx + 1}
                 </td>
-                <td className="text-zinc-200 whitespace-pre">
+                <td className="text-[var(--text)] whitespace-pre">
                   {line || ' '}
                 </td>
               </tr>

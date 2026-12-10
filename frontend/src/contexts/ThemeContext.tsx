@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from 'react'
 
 type Theme = 'dark' | 'light'
 
@@ -13,7 +13,7 @@ const THEME_KEY = 'cypher.theme'
 
 function resolveInitialTheme(): Theme {
   try {
-    const stored = localStorage.getItem(THEME_KEY)
+    const stored = localStorage.getItem(THEME_KEY) ?? localStorage.getItem('cypher-theme')
     if (stored === 'light' || stored === 'dark') return stored
   } catch {
     /* ignore */
@@ -27,13 +27,13 @@ function applyTheme(theme: Theme) {
   root.classList.toggle('dark', theme === 'dark')
   root.style.colorScheme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#07080c' : '#f6f7fb')
+  if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim())
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(resolveInitialTheme)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyTheme(theme)
     try {
       localStorage.setItem(THEME_KEY, theme)

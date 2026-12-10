@@ -166,7 +166,7 @@ function SourcesBlock({ sources }: { sources: SourceCitation[] }) {
                 </Badge>
               </div>
               {source.snippet ? (
-                <pre className="mt-2 max-h-32 overflow-auto rounded-md bg-[#080a10] p-2 font-mono text-[10px] leading-relaxed text-[var(--text-3)]">
+                <pre className="mt-2 max-h-32 overflow-auto rounded-md bg-[var(--bg-deep)] p-2 font-mono text-[10px] leading-relaxed text-[var(--text-3)]">
                   {source.snippet}
                 </pre>
               ) : null}
@@ -750,7 +750,7 @@ export function ChatPage() {
                   type="button"
                   onClick={() => void send()}
                   disabled={pending || !input.trim() || notAnalyzed}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:opacity-40"
                   aria-label="Send message"
                 >
                   {pending ? (

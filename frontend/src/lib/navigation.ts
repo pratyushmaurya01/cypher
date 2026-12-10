@@ -6,9 +6,8 @@ import {
   LayoutDashboard,
   MessageSquareText,
   Network,
-  Radar,
+  Plug,
   Settings,
-  Share2,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -47,22 +46,16 @@ export const primaryNav: NavItem[] = [
     description: 'Ask questions about your codebase',
   },
   {
-    label: 'Knowledge Graph',
-    to: '/app/graph',
+    label: 'Repository Architecture',
+    to: '/app/map',
     icon: Network,
-    description: 'Explore nodes and relationships',
+    description: 'Inspect components, endpoints and source evidence',
   },
   {
-    label: 'Dependencies',
-    to: '/app/dependencies',
-    icon: Share2,
-    description: 'Imports, cycles and external packages',
-  },
-  {
-    label: 'API Explorer',
-    to: '/app/api-explorer',
-    icon: Radar,
-    description: 'Inspect the live CYPHER API',
+    label: 'Connect AI',
+    to: '/app/connect-ai',
+    icon: Plug,
+    description: 'Connect an AI client to this repository using MCP',
   },
   {
     label: 'Analysis Reports',

@@ -135,68 +135,6 @@ export interface EntityDetail {
   outgoing_relationships: RelationshipRow[]
 }
 
-export interface GraphNode {
-  id: string
-  name: string
-  qualified_name: string
-  kind: string
-  file_path: string | null
-  line: number | null
-  end_line: number | null
-  is_external: boolean
-  is_method: boolean
-  docstring: string
-}
-
-export interface GraphEdge {
-  id: string
-  source: string
-  target: string
-  type: string
-  properties: Record<string, unknown>
-}
-
-export interface GraphVisualization {
-  repository_id: string
-  nodes: GraphNode[]
-  edges: GraphEdge[]
-  truncated: boolean
-  node_limit: number
-  edge_limit: number
-}
-
-export interface CircularDependencies {
-  repository_id: string
-  cycles: string[][]
-  truncated: boolean
-}
-
-export interface FileDependencies {
-  repository_id: string
-  file_path: string
-  imported_files: string[]
-  imported_by_files: string[]
-}
-
-export interface ModuleDependencies {
-  module_name: string
-  imports: Record<string, unknown>[]
-  imported_by: Record<string, unknown>[]
-}
-
-export interface FunctionDependency {
-  target: string
-  kind: string | null
-  file: string | null
-  depth: number
-}
-
-export interface FunctionCaller {
-  caller: string
-  file: string | null
-  depth: number
-}
-
 export interface ClassHierarchy {
   class_name: string
   superclasses: string[]

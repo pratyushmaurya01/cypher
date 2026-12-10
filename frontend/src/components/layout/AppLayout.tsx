@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Sidebar } from './Sidebar'
@@ -20,6 +20,7 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
   const location = useLocation()
+  const isVisualizer = Boolean(useMatch('/app/map'))
   const navigate = useNavigate()
   const { openUploadSignal, refetch, setSelectedRepositoryId } = useWorkspace()
 
@@ -43,7 +44,7 @@ export function AppLayout() {
   }, [location.pathname])
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)]">
+    <div className="min-h-dvh">
       <Sidebar
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((value) => !value)}
@@ -56,7 +57,7 @@ export function AppLayout() {
           collapsed ? 'lg:pl-[68px]' : 'lg:pl-[252px]',
         )}
       >
-        <main className="relative flex-1">
+        <main className={cn('relative flex-1', isVisualizer && 'flex h-dvh flex-col')}>
           <div className="flex items-center px-4 pt-3 lg:hidden">
             <button
               type="button"
@@ -67,14 +68,10 @@ export function AppLayout() {
               <Menu className="h-5 w-5" />
             </button>
           </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[260px] overflow-hidden opacity-60"
-          >
-            <div className="absolute -top-40 left-1/3 h-72 w-[38rem] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(124,92,255,0.14),transparent_65%)] blur-2xl" />
-            <div className="absolute -top-32 right-0 h-64 w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(77,159,255,0.08),transparent_65%)] blur-2xl" />
-          </div>
-          <div className="relative w-full px-4 py-5 sm:px-6 sm:py-6">
+          <div className={cn(
+            'relative w-full',
+            isVisualizer ? 'flex min-h-0 flex-1 flex-col' : 'px-4 py-5 sm:px-6 sm:py-6',
+          )}>
             <Outlet />
           </div>
         </main>
@@ -90,7 +87,7 @@ export function AppLayout() {
             setSelectedRepositoryId(repo.id)
             localStorage.setItem('cypher_active_repo_id', repo.id)
           }
-          navigate('/app/chat')
+          navigate('/app/map')
         }}
       />
     </div>

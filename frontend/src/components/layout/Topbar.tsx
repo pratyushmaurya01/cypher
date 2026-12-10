@@ -58,7 +58,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-[60px] items-center gap-3 border-b border-[var(--border)] bg-[var(--bg)]/80 px-4 backdrop-blur-xl sm:px-6">
+    <header className="glass-chrome sticky top-0 z-30 flex h-[60px] items-center gap-3 border-b border-[var(--border)] px-4 sm:px-6">
       <button
         type="button"
         onClick={onOpenMobileNav}
@@ -124,7 +124,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             >
               <Bell className="h-4 w-4" />
               {recentCount > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent)] px-0.5 text-[8px] font-bold text-white">
+                <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent)] px-0.5 text-[8px] font-bold text-[var(--on-accent)]">
                   {recentCount > 9 ? '9+' : recentCount}
                 </span>
               ) : null}

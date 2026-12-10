@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from pydantic import BaseModel, Field
 
 
@@ -110,42 +108,6 @@ class FileDependencies(BaseModel):
     file_path: str
     imported_files: list[str] = Field(default_factory=list)
     imported_by_files: list[str] = Field(default_factory=list)
-
-
-class GraphNode(BaseModel):
-    """A node in the repository knowledge graph visualisation."""
-
-    id: str
-    name: str
-    qualified_name: str
-    kind: str
-    file_path: str | None = None
-    line: int | None = None
-    end_line: int | None = None
-    is_external: bool = False
-    is_method: bool = False
-    docstring: str = ""
-
-
-class GraphEdge(BaseModel):
-    """A relationship in the repository knowledge graph visualisation."""
-
-    id: str
-    source: str
-    target: str
-    type: str
-    properties: dict[str, Any] = Field(default_factory=dict)
-
-
-class GraphVisualization(BaseModel):
-    """Nodes and relationships for the interactive graph explorer."""
-
-    repository_id: str
-    nodes: list[GraphNode] = Field(default_factory=list)
-    edges: list[GraphEdge] = Field(default_factory=list)
-    truncated: bool = False
-    node_limit: int = 0
-    edge_limit: int = 0
 
 
 class CircularDependencies(BaseModel):

@@ -18,7 +18,7 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   }
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[#080a10]">
+    <div className="my-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-deep)]">
       <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--panel-2)]/70 px-3 py-1.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-4)]">
           {language || 'code'}

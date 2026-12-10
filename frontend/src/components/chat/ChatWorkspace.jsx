@@ -352,19 +352,7 @@ export const ChatWorkspace = ({ onBackToLanding, embedded = false, selectedRepoI
   }
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] flex overflow-x-hidden selection:bg-white/20 selection:text-white">
-      
-      {/* Ambient Silver Volumetric Canvas with Fine Grid (Reveals true glass transparency) */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        {/* Subtle geometric dot grid for see-through optical depth */}
-        <div className="absolute inset-0 bg-grid-pattern opacity-20" />
-        {/* Volumetric ambient silver spotlights */}
-        <div className="absolute -top-24 left-1/4 w-[600px] h-[450px] rounded-full bg-gradient-to-b from-white/[0.08] via-zinc-400/[0.03] to-transparent blur-[110px]" />
-        <div className="absolute top-1/3 -left-20 w-[400px] h-[550px] rounded-full bg-gradient-to-r from-zinc-200/[0.06] via-white/[0.02] to-transparent blur-[100px]" />
-        <div className="absolute -bottom-24 right-1/4 w-[700px] h-[450px] rounded-full bg-gradient-to-t from-zinc-300/[0.07] via-slate-400/[0.02] to-transparent blur-[120px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-10%,rgba(255,255,255,0.05),rgba(0,0,0,0.95))]" />
-      </div>
-      
+    <div className="relative min-h-screen text-[var(--text)] flex overflow-x-clip">
       {/* 1. Left Sidebar: Shows Uploaded Repositories */}
       <ChatSidebar 
         isOpen={sidebarOpen}

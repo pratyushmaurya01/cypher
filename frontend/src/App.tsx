@@ -11,18 +11,10 @@ import { OverviewPage } from '@/pages/overview/OverviewPage'
 import { RepositoriesPage } from '@/pages/repositories/RepositoriesPage'
 import { RepositoryDetailPage } from '@/pages/repositories/RepositoryDetailPage'
 import { CodeExplorerPage } from '@/pages/explorer/CodeExplorerPage'
-import { ChatPage } from '@/pages/chat/ChatPage'
-import { GraphPage } from '@/pages/graph/GraphPage'
-import { RepoMapPage } from '@/pages/map/RepoMapPage'
-import { RequestFlowPage } from '@/pages/flow/RequestFlowPage'
-import { DataModelPage } from '@/pages/data-model/DataModelPage'
-import { AccessPage } from '@/pages/access/AccessPage'
-import { TourPage } from '@/pages/tour/TourPage'
-import { HighlightProvider } from '@/features/insights/HighlightContext'
-import { DependenciesPage } from '@/pages/dependencies/DependenciesPage'
+import { SystemMap } from '@/features/map/SystemMap'
+import { ConnectAi } from '@/features/mcp/ConnectAi'
 import { Brand } from '@/components/brand'
 import { ChatWorkspace } from './components/chat/ChatWorkspace'
-import { ThemeProvider as LegacyThemeProvider } from './context/ThemeContext'
 
 function ComingSoonPage({ title }: { title: string }) {
   return (
@@ -35,24 +27,18 @@ function ComingSoonPage({ title }: { title: string }) {
 
 function ChatWorkspaceRoute() {
   const navigate = useNavigate()
-  return (
-    <LegacyThemeProvider>
-      <ChatWorkspace onBackToLanding={() => navigate('/')} />
-    </LegacyThemeProvider>
-  )
+  return <ChatWorkspace onBackToLanding={() => navigate('/')} />
 }
 
 function EmbeddedChatRoute() {
   const navigate = useNavigate()
   const { selectedRepositoryId } = useWorkspace()
   return (
-    <LegacyThemeProvider>
-      <ChatWorkspace
-        embedded
-        selectedRepoId={selectedRepositoryId}
-        onBackToLanding={() => navigate('/app')}
-      />
-    </LegacyThemeProvider>
+    <ChatWorkspace
+      embedded
+      selectedRepoId={selectedRepositoryId}
+      onBackToLanding={() => navigate('/app')}
+    />
   )
 }
 
@@ -83,6 +69,7 @@ function RequireAuth() {
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
+  const location = useLocation()
   if (loading) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)]">
@@ -90,7 +77,11 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
       </div>
     )
   }
-  if (user) return <Navigate to="/app" replace />
+  if (user) {
+    const requested = (location.state as { from?: string } | null)?.from
+    const destination = requested && /^\/app(?:\/|\?|$)/.test(requested) ? requested : '/app'
+    return <Navigate to={destination} replace />
+  }
   return <>{children}</>
 }
 
@@ -139,28 +130,17 @@ export function App() {
         }
       />
       <Route element={<RequireAuth />}>
-        <Route
-          path="/app"
-          element={
-            <HighlightProvider>
-              <AppLayout />
-            </HighlightProvider>
-          }
-        >
+        <Route path="/app" element={<AppLayout />}>
           <Route index element={<OverviewPage />} />
           <Route path="repositories" element={<RepositoriesPage />} />
           <Route path="repositories/:repositoryId" element={<RepositoryDetailPage />} />
           <Route path="explorer" element={<CodeExplorerPage />} />
           <Route path="chat" element={<EmbeddedChatRoute />} />
-          <Route path="map" element={<RepoMapPage />} />
-          <Route path="flow" element={<RequestFlowPage />} />
-          <Route path="flow/:routeId" element={<RequestFlowPage />} />
-          <Route path="data-model" element={<DataModelPage />} />
-          <Route path="access" element={<AccessPage />} />
-          <Route path="tour" element={<TourPage />} />
-          <Route path="graph" element={<GraphPage />} />
-          <Route path="dependencies" element={<DependenciesPage />} />
-          <Route path="api-explorer" element={<ComingSoonPage title="API Explorer" />} />
+          <Route path="map" element={<SystemMap />} />
+          <Route path="connect-ai" element={<ConnectAi />} />
+          {['flow/*', 'data-model', 'access', 'tour', 'graph', 'dependencies', 'api-explorer'].map((path) => (
+            <Route key={path} path={path} element={<Navigate to="/app/map" replace />} />
+          ))}
           <Route path="reports" element={<ComingSoonPage title="Reports" />} />
           <Route path="settings" element={<ComingSoonPage title="Settings" />} />
           <Route path="search" element={<ComingSoonPage title="Search" />} />

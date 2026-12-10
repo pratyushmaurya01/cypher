@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -54,20 +54,12 @@ export function AuthPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const { user, login, register } = useAuth()
+  const { login, register } = useAuth()
   const { theme, toggleTheme } = useTheme()
-  const navigate = useNavigate()
-  const location = useLocation()
-
-  const from = (location.state as { from?: string } | null)?.from || '/app'
 
   useEffect(() => {
     document.title = mode === 'login' ? 'Sign in · CYPHER' : 'Create account · CYPHER'
   }, [mode])
-
-  if (user) {
-    return <Navigate to="/app" replace />
-  }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -92,7 +84,6 @@ export function AuthPage() {
     try {
       if (mode === 'register') await register(email.trim().toLowerCase(), password)
       else await login(email.trim().toLowerCase(), password)
-      navigate(from, { replace: true })
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
@@ -101,10 +92,10 @@ export function AuthPage() {
   }
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-[var(--bg)]">
+    <div className="relative min-h-dvh overflow-hidden">
       <div className="aurora" aria-hidden="true" />
       <div className="relative grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
-        <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--border)] bg-[var(--panel)]/40 p-10 lg:flex xl:p-14">
+        <div className="relative hidden flex-col justify-between overflow-hidden glass-chrome border-r border-[var(--border)] p-10 lg:flex xl:p-14">
           <div className="grid-bg absolute inset-0 opacity-60" aria-hidden="true" />
           <div className="relative">
             <Link to="/" className="inline-flex">
@@ -133,7 +124,7 @@ export function AuthPage() {
               return (
                 <div
                   key={bullet.title}
-                  className="rounded-xl border border-[var(--border)] bg-[var(--panel-2)]/70 p-3.5 backdrop-blur"
+                  className="rounded-xl glass p-3.5"
                 >
                   <div className="flex items-center gap-2">
                     <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--panel-3)]">
@@ -186,7 +177,7 @@ export function AuthPage() {
           </div>
 
           <div className="flex flex-1 items-center justify-center px-5 pb-12 pt-4 sm:px-8">
-            <div className="w-full max-w-[400px]">
+            <div className="glass w-full max-w-[440px] p-5 sm:p-8">
               <div className="mb-7">
                 <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--text)]">
                   {mode === 'login' ? 'Welcome back' : 'Create your workspace'}

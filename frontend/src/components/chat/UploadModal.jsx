@@ -140,28 +140,27 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
       {/* 1. Backdrop with high blur */}
       <div 
         onClick={!isProcessing ? onClose : undefined}
-        className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity" 
+        className="fixed inset-0 bg-[var(--scrim)] backdrop-blur-md transition-opacity"
       />
 
-      {/* 2. Main Modal Box (Keen Transparent Crystal Glass Chassis) */}
-      <div className="relative w-full max-w-lg bg-black/45 backdrop-blur-xl border border-white/30 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.9),inset_0_1px_0_0_rgba(255,255,255,0.4)] overflow-hidden z-10 text-white animate-in fade-in zoom-in-95 duration-200">
+      <div className="glass-popup relative w-full max-w-lg rounded-2xl overflow-hidden z-10 text-[var(--text)] animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.12] bg-white/[0.03]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--glass-inset)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white/[0.08] border border-white/30 flex items-center justify-center text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4)]">
+            <div className="w-8 h-8 rounded-lg bg-[var(--glass-inset)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text)]">
               <UploadCloud className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-white tracking-tight">Upload Repository</h3>
-              <p className="text-[11px] text-zinc-300">Index your codebase into Cypher AST Knowledge Graph</p>
+              <h3 className="text-sm font-semibold text-[var(--text)] tracking-tight">Upload Repository</h3>
+              <p className="text-[11px] text-[var(--text-2)]">Index your codebase into Cypher AST Knowledge Graph</p>
             </div>
           </div>
 
           {!isProcessing && (
             <button 
               onClick={onClose}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.1] border border-transparent hover:border-white/20 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-[var(--text-3)] hover:text-[var(--text)] hover:bg-[var(--panel-hover)] border border-transparent hover:border-[var(--border-strong)] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -175,25 +174,25 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
           {isProcessing ? (
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
               <div className="relative">
-                <Loader2 className="w-10 h-10 text-white animate-spin" />
-                <div className="absolute inset-0 blur-lg bg-white/30" />
+                <Loader2 className="w-10 h-10 text-[var(--text)] animate-spin" />
+                <div className="absolute inset-0 blur-lg bg-[var(--border-strong)]" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-medium text-white">{progressStep}</h4>
-                <p className="text-xs text-zinc-300 font-mono">Building Neo4j nodes & ChromaDB vector embeddings</p>
+                <h4 className="text-sm font-medium text-[var(--text)]">{progressStep}</h4>
+                <p className="text-xs text-[var(--text-2)] font-mono">Building Neo4j nodes & ChromaDB vector embeddings</p>
               </div>
             </div>
           ) : (
             <>
               {/* Tab Selector: Upload ZIP vs GitHub */}
-              <div className="flex p-1 rounded-xl bg-white/[0.04] border border-white/20 backdrop-blur-md">
+              <div className="flex p-1 rounded-xl bg-[var(--glass-inset)] border border-[var(--border-strong)] backdrop-blur-md">
                 <button
                   type="button"
                   onClick={() => { setActiveTab('zip'); setErrorMsg(''); }}
                   className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                     activeTab === 'zip'
-                      ? 'bg-white/[0.12] text-white border border-white/30 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_2px_8px_rgba(0,0,0,0.4)]'
-                      : 'text-zinc-300 hover:text-white'
+                      ? 'bg-[var(--panel-hover)] text-[var(--text)] border border-[var(--border-strong)] '
+                      : 'text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
                   <FolderArchive className="w-3.5 h-3.5" />
@@ -205,8 +204,8 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
                   onClick={() => { setActiveTab('github'); setErrorMsg(''); }}
                   className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                     activeTab === 'github'
-                      ? 'bg-white/[0.12] text-white border border-white/30 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_2px_8px_rgba(0,0,0,0.4)]'
-                      : 'text-zinc-300 hover:text-white'
+                      ? 'bg-[var(--panel-hover)] text-[var(--text)] border border-[var(--border-strong)] '
+                      : 'text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
                   <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -222,7 +221,7 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={handleFileDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-white/20 hover:border-white/50 rounded-xl p-8 text-center cursor-pointer transition-all bg-white/[0.03] hover:bg-white/[0.06] group backdrop-blur-md shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)]"
+                  className="border-2 border-dashed border-[var(--border-strong)] hover:border-[var(--border-accent)] rounded-xl p-8 text-center cursor-pointer transition-all bg-[var(--glass-inset)] hover:bg-[var(--glass-inset)] group backdrop-blur-md"
                 >
                   <input 
                     ref={fileInputRef} 
@@ -234,24 +233,24 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
 
                   {selectedFile ? (
                     <div className="flex flex-col items-center justify-center space-y-2">
-                      <div className="w-12 h-12 rounded-xl bg-white/[0.1] border border-white/30 flex items-center justify-center text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.3)]">
+                      <div className="w-12 h-12 rounded-xl bg-[var(--panel-hover)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text)]">
                         <FileCode2 className="w-6 h-6" />
                       </div>
-                      <div className="text-xs font-medium text-white">{selectedFile.name}</div>
-                      <div className="text-[11px] text-zinc-300 font-mono">
+                      <div className="text-xs font-medium text-[var(--text)]">{selectedFile.name}</div>
+                      <div className="text-[11px] text-[var(--text-2)] font-mono">
                         {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Ready to analyze
                       </div>
-                      <span className="text-[11px] text-white underline pt-1 font-medium">Change file</span>
+                      <span className="text-[11px] text-[var(--text)] underline pt-1 font-medium">Change file</span>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center justify-center space-y-2">
-                      <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/20 group-hover:bg-white/[0.16] flex items-center justify-center text-zinc-200 group-hover:text-white transition-all shadow-[inset_0_1px_0_0_rgba(255,255,255,0.3)]">
+                      <div className="w-10 h-10 rounded-xl bg-[var(--glass-inset)] border border-[var(--border-strong)] group-hover:bg-[var(--panel-hover)] flex items-center justify-center text-[var(--text)] group-hover:text-[var(--text)] transition-all">
                         <UploadCloud className="w-5 h-5" />
                       </div>
-                      <div className="text-xs font-medium text-zinc-200">
-                        Drag & drop repository ZIP, or <span className="text-white underline font-semibold">browse</span>
+                      <div className="text-xs font-medium text-[var(--text)]">
+                        Drag & drop repository ZIP, or <span className="text-[var(--text)] underline font-semibold">browse</span>
                       </div>
-                      <p className="text-[11px] text-zinc-400">
+                      <p className="text-[11px] text-[var(--text-3)]">
                         Supports Python projects (.py). Up to 50MB.
                       </p>
                     </div>
@@ -262,11 +261,11 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
               {/* Tab 2: GitHub URL Input Box */}
               {activeTab === 'github' && (
                 <div className="space-y-3">
-                  <label className="text-xs font-medium text-zinc-200">
+                  <label className="text-xs font-medium text-[var(--text)]">
                     GitHub Repository URL
                   </label>
-                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/20 focus-within:border-white/50 transition-all shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)]">
-                    <svg className="w-4 h-4 text-zinc-400 shrink-0 fill-current" viewBox="0 0 24 24">
+                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--glass-inset)] border border-[var(--border-strong)] focus-within:border-[var(--border-accent)] transition-all">
+                    <svg className="w-4 h-4 text-[var(--text-3)] shrink-0 fill-current" viewBox="0 0 24 24">
                       <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
                     </svg>
                     <input 
@@ -274,10 +273,10 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
                       value={githubUrl}
                       onChange={(e) => setGithubUrl(e.target.value)}
                       placeholder="https://github.com/username/project"
-                      className="w-full bg-transparent text-xs text-white placeholder:text-zinc-500 focus:outline-none font-mono"
+                      className="w-full bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-4)] focus:outline-none font-mono"
                     />
                   </div>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-[var(--text-3)]">
                     Cypher will clone the public branch and run AST knowledge graph ingestion.
                   </p>
                 </div>
@@ -285,7 +284,7 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
 
               {/* Error Callout */}
               {errorMsg && (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-red-950/40 border border-red-800/60 text-red-300 text-xs">
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-[color-mix(in_srgb,var(--danger)_14%,transparent)] border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] text-[var(--danger)] text-xs">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
@@ -297,11 +296,11 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
 
         {/* Modal Footer with Done Button */}
         {!isProcessing && (
-          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-white/[0.12] bg-white/[0.03]">
+          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--border)] bg-[var(--glass-inset)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.1] border border-transparent hover:border-white/20 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--panel-hover)] border border-transparent hover:border-[var(--border-strong)] transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -309,7 +308,7 @@ export const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
             <button
               type="button"
               onClick={handleDone}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold text-black bg-gradient-to-r from-zinc-100 via-white to-zinc-300 hover:shadow-[0_0_20px_rgba(255,255,255,0.4)] active:scale-95 transition-all shadow-md cursor-pointer"
+              className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold btn btn-primary active:scale-95 transition-all shadow-md cursor-pointer"
             >
               <Check className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Done</span>

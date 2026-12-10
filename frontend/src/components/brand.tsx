@@ -11,12 +11,12 @@ export function CypherMark({ className }: { className?: string }) {
     >
       <defs>
         <linearGradient id="cypher-mark-gradient" x1="8" y1="6" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#A98EFF" />
-          <stop offset="0.55" stopColor="#7C8DFF" />
-          <stop offset="1" stopColor="#43C9FF" />
+          <stop stopColor="var(--text)" />
+          <stop offset="0.55" stopColor="var(--accent-2)" />
+          <stop offset="1" stopColor="var(--text-3)" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="16" fill="#0B0D14" />
+      <rect width="64" height="64" rx="16" fill="var(--panel-2)" />
       <rect x="0.5" y="0.5" width="63" height="63" rx="15.5" stroke="url(#cypher-mark-gradient)" strokeOpacity="0.5" />
       <circle cx="32" cy="32" r="14" stroke="url(#cypher-mark-gradient)" strokeWidth="3.5" />
       <circle cx="32" cy="18" r="4.2" fill="url(#cypher-mark-gradient)" />

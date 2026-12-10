@@ -12,7 +12,6 @@ import {
   FileCode2,
   FileSearch,
   FolderGit2,
-  GitBranch,
   History,
   Layers,
   Network,
@@ -339,18 +338,11 @@ export function RepositoryDetailPage() {
                         <Code2 className="h-3.5 w-3.5" /> Code explorer
                       </Link>
                       <Link
-                        to="/app/graph"
+                        to="/app/map"
                         className="btn btn-secondary btn-sm"
                         onClick={() => setSelectedRepositoryId(repository.repository_id)}
                       >
-                        <Network className="h-3.5 w-3.5" /> Knowledge graph
-                      </Link>
-                      <Link
-                        to="/app/dependencies"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => setSelectedRepositoryId(repository.repository_id)}
-                      >
-                        <GitBranch className="h-3.5 w-3.5" /> Dependencies
+                        <Network className="h-3.5 w-3.5" /> Repository architecture
                       </Link>
                       <Link
                         to="/app/reports"

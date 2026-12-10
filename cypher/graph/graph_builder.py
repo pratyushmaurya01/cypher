@@ -49,10 +49,12 @@ class GraphBuilder:
         # Repository CONTAINS Module edges
         contains_edges: list[dict[str, Any]] = []
 
-        for entity in analysis_result.get("entities", []):
+        entities = analysis_result.get("entities", [])
+        graph_ids = {entity["id"]: _stable_id("entity", repo_id, entity["id"]) for entity in entities}
+        for entity in entities:
             is_ext = entity.get("is_external", False)
             props = {
-                "id": entity["id"],
+                "id": graph_ids[entity["id"]],
                 "repository_id": repo_id,
                 "name": entity.get("name", ""),
                 "qualified_name": entity.get("qualified_name", ""),
@@ -73,7 +75,7 @@ class GraphBuilder:
                         {
                             "id": _stable_id("rel_contains", repo_id, entity["id"]),
                             "source_id": repo_id,
-                            "target_id": entity["id"],
+                            "target_id": props["id"],
                             "type": "CONTAINS",
                             "properties": {"type": "CONTAINS"},
                         }
@@ -111,8 +113,9 @@ class GraphBuilder:
         for rel in analysis_result.get("relationships", []):
             rel_type = rel.get("type", "RELATED_TO")
             meta = rel.get("metadata", {})
+            rel_id = _stable_id("edge", repo_id, rel["id"])
             props = {
-                "id": rel["id"],
+                "id": rel_id,
                 "repository_id": repo_id,
                 "type": rel_type,
                 "line": rel.get("line") or 1,
@@ -124,9 +127,9 @@ class GraphBuilder:
                 "http_methods": meta.get("http_methods") or [],
             }
             item = {
-                "id": rel["id"],
-                "source_id": rel["source_id"],
-                "target_id": rel["target_id"],
+                "id": rel_id,
+                "source_id": graph_ids.get(rel["source_id"], rel["source_id"]),
+                "target_id": graph_ids.get(rel["target_id"], rel["target_id"]),
                 "type": rel_type,
                 "properties": props,
             }

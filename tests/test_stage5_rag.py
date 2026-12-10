@@ -137,67 +137,31 @@ class TestCodeChunk:
 # ---------------------------------------------------------------------------
 
 class TestGeminiEmbeddingProvider:
-    def _mock_genai(self, vectors):
-        """Return a mock genai module that returns the given vectors."""
-        mock = MagicMock()
-        mock.embed_content.return_value = {"embedding": vectors}
-        return mock
+    def _provider(self, vector):
+        from cypher.embeddings.gemini_embedding import GeminiEmbeddingProvider
+
+        with patch("langchain_google_genai.GoogleGenerativeAIEmbeddings") as embedding_client:
+            embedding_client.return_value.embed_documents.return_value = [vector]
+            embedding_client.return_value.embed_query.return_value = vector
+            return GeminiEmbeddingProvider(api_key="fake-key")
 
     def test_embed_single_text(self):
-        fake_vector = [0.1] * 768
-        with patch.dict("sys.modules", {"google.generativeai": self._mock_genai([fake_vector])}):
-            with patch("cypher.config.get_settings") as mock_settings:
-                mock_settings.return_value.gemini_api_key = "fake-key"
-                mock_settings.return_value.gemini_embedding_model = "text-embedding-004"
-                mock_settings.return_value.gemini_embedding_dimensions = 768
-
-                from cypher.embeddings.gemini_embedding import GeminiEmbeddingProvider
-                # Reset the module to pick up mock
-                import importlib
-                import cypher.embeddings.gemini_embedding as mod
-                importlib.reload(mod)
-
-                provider = mod.GeminiEmbeddingProvider.__new__(mod.GeminiEmbeddingProvider)
-                provider._api_key = "fake-key"
-                provider._model = "text-embedding-004"
-                provider._dimensions = 768
-                provider._genai = self._mock_genai([fake_vector])
-
-                result = provider.embed(["hello world"])
-                assert len(result) == 1
-                assert len(result[0]) == 768
+        vector = [0.1] * 768
+        provider = self._provider(vector)
+        assert provider.embed(["hello world"]) == [vector]
+        provider._client.embed_documents.assert_called_once_with(["hello world"])
 
     def test_embed_query(self):
-        fake_vector = [0.5] * 768
-        mock_genai = MagicMock()
-        mock_genai.embed_content.return_value = {"embedding": fake_vector}
-
-        from cypher.embeddings.gemini_embedding import GeminiEmbeddingProvider
-        provider = GeminiEmbeddingProvider.__new__(GeminiEmbeddingProvider)
-        provider._api_key = "fake-key"
-        provider._model = "text-embedding-004"
-        provider._dimensions = 768
-        provider._genai = mock_genai
-
-        result = provider.embed_query("what is login view?")
-        assert isinstance(result, list)
-        assert len(result) == 768
+        vector = [0.5] * 768
+        provider = self._provider(vector)
+        assert provider.embed_query("what is login view?") == vector
+        provider._client.embed_query.assert_called_once_with("what is login view?")
 
     def test_embed_queries_multiple(self):
-        fake_vector = [0.3] * 768
-        mock_genai = MagicMock()
-        mock_genai.embed_content.return_value = {"embedding": fake_vector}
-
-        from cypher.embeddings.gemini_embedding import GeminiEmbeddingProvider
-        provider = GeminiEmbeddingProvider.__new__(GeminiEmbeddingProvider)
-        provider._api_key = "fake-key"
-        provider._model = "text-embedding-004"
-        provider._dimensions = 768
-        provider._genai = mock_genai
-
-        results = provider.embed_queries(["query 1", "query 2", "query 3"])
-        assert len(results) == 3
-        assert all(len(v) == 768 for v in results)
+        vector = [0.3] * 768
+        provider = self._provider(vector)
+        assert provider.embed_queries(["query 1", "query 2", "query 3"]) == [vector] * 3
+        assert provider._client.embed_query.call_count == 3
 
 
 # ---------------------------------------------------------------------------
@@ -301,17 +265,14 @@ class TestChromaStore:
 class TestGeminiClient:
     def _make_client(self, mock_response_text: str):
         """Build a GeminiClient with mocked model client."""
-        from cypher.llm.gemini_llm import GeminiClient
-        client = GeminiClient.__new__(GeminiClient)
-        client._api_key = "fake-key"
-        client._model = "gemini-2.0-flash"
+        from langchain_core.messages import AIMessage
+        from langchain_core.runnables import RunnableLambda
 
-        mock_model = MagicMock()
-        mock_response = MagicMock()
-        mock_response.text = mock_response_text
-        mock_model.generate_content.return_value = mock_response
-        client._model_client = mock_model
-        return client
+        from cypher.llm.gemini_llm import GeminiClient
+
+        with patch("langchain_google_genai.ChatGoogleGenerativeAI") as chat_model:
+            chat_model.return_value = RunnableLambda(lambda _: AIMessage(content=mock_response_text))
+            return GeminiClient(api_key="fake-key")
 
     def test_understand_query_valid_json(self):
         payload = {
@@ -822,22 +783,22 @@ class TestChatEndpoint:
         """A user who does not own the repo must get 403."""
         with patch("cypher.api.v1.chat.get_settings") as ms:
             ms.return_value.rag_enabled = True
-        response = client.post(
-            f"/api/v1/chat/{test_repo}",
-            headers=other_auth_headers,
-            json={"question": "How does login work?"},
-        )
-        assert response.status_code in (403, 404)
+            response = client.post(
+                f"/api/v1/chat/{test_repo}",
+                headers=other_auth_headers,
+                json={"question": "How does login work?"},
+            )
+        assert response.status_code == 403
 
     def test_chat_returns_404_for_nonexistent_repo(self, client, auth_headers):
         """Non-existent repository must return 404."""
         with patch("cypher.api.v1.chat.get_settings") as ms:
             ms.return_value.rag_enabled = True
-        response = client.post(
-            "/api/v1/chat/repo_nonexistent_xyz",
-            headers=auth_headers,
-            json={"question": "How does login work?"},
-        )
+            response = client.post(
+                "/api/v1/chat/repo_nonexistent_xyz",
+                headers=auth_headers,
+                json={"question": "How does login work?"},
+            )
         assert response.status_code == 404
 
 

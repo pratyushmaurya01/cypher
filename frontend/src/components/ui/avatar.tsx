@@ -20,8 +20,8 @@ export function Avatar({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] font-semibold text-white',
-        'bg-[linear-gradient(135deg,#7c5cff,#4d9fff)] shadow-[0_4px_12px_-4px_rgba(124,92,255,0.7)]',
+        'inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] font-semibold',
+        'metal-fill shadow-sm',
         sizes[size],
         className,
       )}

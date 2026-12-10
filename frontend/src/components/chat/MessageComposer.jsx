@@ -18,8 +18,8 @@ export const MessageComposer = ({ onSendMessage, disabled = false }) => {
   };
 
   return (
-    <div className="w-full pt-3 pb-1 bg-[var(--bg)] shrink-0">
-      <div className="rounded-xl bg-[var(--panel)] border border-[var(--border-strong)] focus-within:border-[var(--accent)] transition-colors px-3 py-2 flex items-end gap-2">
+    <div className="w-full pt-3 pb-1 shrink-0">
+      <div className="rounded-xl glass focus-within:border-[var(--accent)] transition-colors px-3 py-2 flex items-end gap-2">
         
         <textarea
           value={input}
@@ -34,7 +34,7 @@ export const MessageComposer = ({ onSendMessage, disabled = false }) => {
         <button
           onClick={handleSend}
           disabled={!input.trim() || disabled}
-          className="flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--accent)] text-white hover:opacity-90 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+          className="flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--accent)] text-[var(--on-accent)] hover:opacity-90 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed shrink-0 cursor-pointer"
           title="Send message"
         >
           <ArrowUp className="w-4 h-4 stroke-[2.2]" />

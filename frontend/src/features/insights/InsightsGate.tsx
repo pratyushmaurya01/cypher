@@ -24,17 +24,17 @@ export function InsightsGate({
   const notReady = isInsightsNotReady(error)
   const { data: status } = useInsightsStatus(repositoryId, notReady)
 
-  if (!repositoryId) {
+  if (!repositoryId && !isLoading) {
     return (
       <div className="p-8">
         <EmptyState
-          icon={<FolderGit2 className="h-5 w-5" />}
+          icon={FolderGit2}
           title="No repository selected"
           description="Select or upload a repository to open the Visualizer."
           action={
             <Link
               to="/app/repositories"
-              className="inline-flex items-center rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
+              className="inline-flex items-center rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-[var(--on-accent)] hover:opacity-90"
             >
               Go to Repositories
             </Link>

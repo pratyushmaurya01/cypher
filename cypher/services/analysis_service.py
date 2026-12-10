@@ -176,8 +176,6 @@ def run_analysis(
     *,
     repository_id: str | None = None,
     clear_existing: bool = True,
-    db: Any | None = None,
-    version: int = 1,
 ) -> dict[str, Any]:
     """Run the full analysis pipeline and ingest results into Neo4j.
 
@@ -208,20 +206,6 @@ def run_analysis(
     )
 
     logger.info("Ingestion complete: %s", ingestion_summary)
-
-    # Step 3 — Run insights pipeline (additive, never fails upload)
-    if db is not None:
-        try:
-            from cypher.insights.pipeline import run_insights_pipeline
-
-            run_insights_pipeline(
-                repo_root,
-                ingestion_summary["repository_id"],
-                db,
-                version=version,
-            )
-        except Exception as exc:
-            logger.warning("Insights pipeline failed (non-fatal): %s", exc)
 
     return {
         "repository_id": ingestion_summary["repository_id"],

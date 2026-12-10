@@ -10,7 +10,6 @@ import {
   GitBranch,
   Layers,
   Network,
-  Radar,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -43,9 +42,9 @@ const features = [
   },
   {
     icon: GitBranch,
-    title: 'Dependency intelligence',
+    title: 'Repository architecture',
     description:
-      'Trace module imports, discover circular dependencies, inspect external packages and follow call chains across your codebase.',
+      'See how the frontend, backend and database connect. Select an endpoint to inspect its handler and source.',
   },
   {
     icon: Code2,
@@ -84,7 +83,7 @@ const pipeline = [
     icon: Sparkles,
     step: '04',
     title: 'Explore and ask',
-    description: 'Walk the graph, read source, inspect dependencies and chat with cited evidence.',
+    description: 'Open the repository architecture, read source and chat with cited evidence.',
   },
 ]
 
@@ -96,13 +95,8 @@ const modules = [
   },
   {
     icon: Network,
-    title: 'Knowledge Graph',
-    points: ['Bounded node and edge projection', 'Filter by entity and relationship type', 'Entity detail with relationships'],
-  },
-  {
-    icon: Radar,
-    title: 'API Explorer',
-    points: ['Reads the live OpenAPI schema', 'Search every backend route', 'Send authenticated GET requests'],
+    title: 'Repository Architecture',
+    points: ['Components and connections', 'Search detected endpoints', 'Endpoint details with source references'],
   },
 ]
 
@@ -112,10 +106,10 @@ export function LandingPage() {
   const primaryTo = user ? '/app' : '/auth?mode=register'
 
   return (
-    <div className="relative min-h-dvh overflow-x-hidden bg-[var(--bg)] selection:bg-[var(--accent)] selection:text-white">
+    <div className="relative min-h-dvh overflow-x-clip">
       <div className="aurora" aria-hidden="true" />
 
-      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/78 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 glass-chrome border-b border-[var(--border)]">
         <div className="mx-auto flex h-[64px] max-w-6xl items-center justify-between gap-4 px-5">
           <Link to="/" aria-label="CYPHER home">
             <Brand tagline />
@@ -208,12 +202,12 @@ export function LandingPage() {
           </div>
 
           <div className="animate-fade-in relative mx-auto mt-14 max-w-5xl">
-            <div className="absolute -inset-x-8 -top-8 bottom-0 rounded-[2rem] bg-[radial-gradient(ellipse_at_top,rgba(124,92,255,0.16),transparent_65%)] blur-2xl" />
-            <div className="relative overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--panel)] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]">
+            <div className="absolute -inset-x-8 -top-8 bottom-0 rounded-[2rem] bg-[radial-gradient(ellipse_at_top,var(--glass-wash),transparent_65%)] blur-2xl" />
+            <div className="relative overflow-hidden rounded-2xl glass shadow-[var(--shadow-float)]">
               <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--panel-2)] px-4 py-2.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--text-4)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--text-3)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--text-2)]" />
                 <span className="ml-3 flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--panel-3)] px-2 py-1 font-mono text-[10px] text-[var(--text-3)]">
                   <ShieldCheck className="h-3 w-3" /> cypher / knowledge-graph
                 </span>
@@ -250,8 +244,8 @@ export function LandingPage() {
                   <svg viewBox="0 0 760 330" className="relative h-[300px] w-full sm:h-[330px]">
                     <defs>
                       <linearGradient id="edge-g" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stopColor="#8B6BFF" />
-                        <stop offset="100%" stopColor="#43C9FF" />
+                        <stop offset="0%" stopColor="var(--accent)" />
+                        <stop offset="100%" stopColor="var(--text-3)" />
                       </linearGradient>
                     </defs>
                     {[
@@ -287,10 +281,10 @@ export function LandingPage() {
                           width="140"
                           height="48"
                           rx="10"
-                          fill={node.core ? 'rgba(124,92,255,0.16)' : 'var(--panel-2)'}
-                          stroke={node.core ? 'rgba(124,92,255,0.65)' : 'var(--border-strong)'}
+                          fill={node.core ? 'var(--accent-glow-soft)' : 'var(--panel-2)'}
+                          stroke={node.core ? 'var(--border-accent)' : 'var(--border-strong)'}
                         />
-                        <circle cx="-52" cy="0" r="4" fill={node.core ? '#9d86ff' : '#43C9FF'} />
+                        <circle cx="-52" cy="0" r="4" fill={node.core ? 'var(--text)' : 'var(--text-3)'} />
                         <text x="-40" y="4" fill="var(--text)" fontSize="11.5" fontFamily="Inter, sans-serif" fontWeight="600">
                           {node.label}
                         </text>
@@ -476,7 +470,7 @@ export function LandingPage() {
 
         <section className="relative pb-24">
           <div className="mx-auto max-w-6xl px-5">
-            <div className="relative overflow-hidden rounded-2xl border border-[var(--border-accent)] bg-[linear-gradient(120deg,rgba(124,92,255,0.14),rgba(77,159,255,0.06)_55%,transparent)] p-8 sm:p-12">
+            <div className="relative overflow-hidden rounded-2xl glass p-8 sm:p-12">
               <div className="grid-bg absolute inset-0 opacity-40" aria-hidden="true" />
               <div className="relative flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
                 <div className="max-w-xl">

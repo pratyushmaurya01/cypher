@@ -8,8 +8,6 @@ from cypher.graph.queries import (
     DEAD_CODE_CANDIDATES_QUERY,
     FUNCTION_CALLERS_QUERY,
     FUNCTION_DEPENDENCIES_QUERY,
-    GRAPH_EDGES_QUERY,
-    GRAPH_NODES_QUERY,
     MODULE_IMPORTS_QUERY,
     MODULE_IMPORT_CYCLES_QUERY,
     MODULE_IMPORT_EDGES_QUERY,
@@ -23,7 +21,6 @@ from cypher.graph.queries import (
     find_module_import_cycles,
     find_module_import_edges,
     find_uncalled_functions,
-    get_graph_visualization,
     get_repository_overview,
 )
 
@@ -39,8 +36,6 @@ __all__ = [
     "CLASS_HIERARCHY_QUERY",
     "DEAD_CODE_CANDIDATES_QUERY",
     "REPOSITORY_OVERVIEW_QUERY",
-    "GRAPH_NODES_QUERY",
-    "GRAPH_EDGES_QUERY",
     "MODULE_IMPORT_EDGES_QUERY",
     "MODULE_IMPORT_CYCLES_QUERY",
     "find_function_dependencies",
@@ -52,5 +47,4 @@ __all__ = [
     "find_class_hierarchy",
     "find_uncalled_functions",
     "get_repository_overview",
-    "get_graph_visualization",
 ]

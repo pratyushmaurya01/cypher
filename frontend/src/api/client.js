@@ -1,32 +1,23 @@
-const API_BASE = '/api/v1';
+import { authFetch, getAuthToken, setAuthToken } from '../config/api';
 
 export function getToken() {
-  return localStorage.getItem('cypher_token');
+  return getAuthToken();
 }
 
 export function setToken(token) {
-  if (token) {
-    localStorage.setItem('cypher_token', token);
-  } else {
-    localStorage.removeItem('cypher_token');
-  }
+  setAuthToken(token);
 }
 
 async function request(path, options = {}) {
-  const token = getToken();
   const headers = {
     ...(options.headers || {}),
   };
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
 
   if (!(options.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await authFetch(`/api/v1${path}`, {
     ...options,
     headers,
   });

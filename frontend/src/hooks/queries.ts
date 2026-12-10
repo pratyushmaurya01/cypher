@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { authApi, chatApi, graphApi, repositoryApi, sourceApi, systemApi } from '@/lib/api'
-import type { AnalysisResponse, User } from '@/types'
+import type { AnalysisResponse, Repository, User } from '@/types'
 
 export const queryKeys = {
   repositories: ['repositories'] as const,
@@ -14,20 +14,16 @@ export const queryKeys = {
   entities: (id: string, kind?: string, filePath?: string) =>
     ['graph', id, 'entities', kind ?? 'all', filePath ?? 'all'] as const,
   entity: (id: string, entityId: string) => ['graph', id, 'entity', entityId] as const,
-  visualization: (id: string, nodeLimit: number) =>
-    ['graph', id, 'visualization', nodeLimit] as const,
-  circular: (id: string) => ['graph', id, 'circular'] as const,
-  fileDependencies: (id: string, filePath: string) =>
-    ['graph', id, 'file-dependencies', filePath] as const,
   fileContent: (id: string, path: string) => ['source', id, path] as const,
   symbol: (id: string, name: string) => ['source', id, 'symbol', name] as const,
   health: ['health'] as const,
   openapi: ['openapi'] as const,
 }
 
-export function useRepositories() {
+export function useRepositories(userId: number | undefined) {
   return useQuery({
-    queryKey: queryKeys.repositories,
+    queryKey: [...queryKeys.repositories, userId],
+    enabled: userId !== undefined,
     queryFn: repositoryApi.list,
     staleTime: 15_000,
   })
@@ -120,75 +116,6 @@ export function useEntityDetail(
   })
 }
 
-export function useVisualization(
-  repositoryId: string | null | undefined,
-  nodeLimit = 300,
-) {
-  return useQuery({
-    queryKey: queryKeys.visualization(repositoryId ?? '', nodeLimit),
-    queryFn: () =>
-      graphApi.visualization(repositoryId as string, {
-        node_limit: nodeLimit,
-        edge_limit: nodeLimit * 4,
-      }),
-    enabled: Boolean(repositoryId),
-    staleTime: 60_000,
-  })
-}
-
-export function useCircularDependencies(repositoryId: string | null | undefined) {
-  return useQuery({
-    queryKey: queryKeys.circular(repositoryId ?? ''),
-    queryFn: () => graphApi.circularDependencies(repositoryId as string),
-    enabled: Boolean(repositoryId),
-    staleTime: 60_000,
-  })
-}
-
-export function useModuleDependencies(
-  repositoryId: string | null | undefined,
-  moduleName: string | null | undefined,
-) {
-  return useQuery({
-    queryKey: ['graph', repositoryId ?? '', 'module-dependencies', moduleName ?? ''],
-    queryFn: () => graphApi.moduleDependencies(repositoryId as string, moduleName as string),
-    enabled: Boolean(repositoryId && moduleName),
-  })
-}
-
-export function useFunctionDependencies(
-  repositoryId: string | null | undefined,
-  qualifiedName: string | null | undefined,
-) {
-  return useQuery({
-    queryKey: ['graph', repositoryId ?? '', 'function-dependencies', qualifiedName ?? ''],
-    queryFn: () => graphApi.functionDependencies(repositoryId as string, qualifiedName as string),
-    enabled: Boolean(repositoryId && qualifiedName),
-  })
-}
-
-export function useFunctionCallers(
-  repositoryId: string | null | undefined,
-  qualifiedName: string | null | undefined,
-) {
-  return useQuery({
-    queryKey: ['graph', repositoryId ?? '', 'function-callers', qualifiedName ?? ''],
-    queryFn: () => graphApi.functionCallers(repositoryId as string, qualifiedName as string),
-    enabled: Boolean(repositoryId && qualifiedName),
-  })
-}
-
-export function useFileDependencies(
-  repositoryId: string | null | undefined,
-  filePath: string | null | undefined,
-) {
-  return useQuery({
-    queryKey: queryKeys.fileDependencies(repositoryId ?? '', filePath ?? ''),
-    queryFn: () => graphApi.fileDependencies(repositoryId as string, filePath as string),
-    enabled: Boolean(repositoryId && filePath),
-  })
-}
-
 export function useFileContent(
   repositoryId: string | null | undefined,
   path: string | null | undefined,
@@ -236,6 +163,8 @@ function invalidateRepositoryData(queryClient: ReturnType<typeof useQueryClient>
   void queryClient.invalidateQueries({ queryKey: queryKeys.repositories })
   void queryClient.invalidateQueries({ queryKey: ['repository', id] })
   void queryClient.invalidateQueries({ queryKey: ['graph', id] })
+  void queryClient.invalidateQueries({ queryKey: ['system-map', id] })
+  void queryClient.invalidateQueries({ queryKey: ['insights'], predicate: (query) => query.queryKey[2] === id })
 }
 
 export function useUploadRepository() {
@@ -251,8 +180,7 @@ export function useUploadRepository() {
       onProgress?: (percent: number) => void
     }) => repositoryApi.upload(file, name, onProgress),
     onSuccess: (data: AnalysisResponse) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.repositories })
-      void queryClient.invalidateQueries({ queryKey: ['graph', data.repository_id] })
+      invalidateRepositoryData(queryClient, data.repository_id)
     },
   })
 }
@@ -262,8 +190,7 @@ export function useGithubImport() {
   return useMutation({
     mutationFn: (url: string) => repositoryApi.importGithub(url),
     onSuccess: (data: AnalysisResponse) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.repositories })
-      void queryClient.invalidateQueries({ queryKey: ['graph', data.repository_id] })
+      invalidateRepositoryData(queryClient, data.repository_id)
     },
   })
 }
@@ -275,6 +202,10 @@ export function useDeleteRepository() {
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: ['repository', id] })
       queryClient.removeQueries({ queryKey: ['graph', id] })
+      queryClient.removeQueries({ queryKey: ['system-map', id] })
+      queryClient.removeQueries({ queryKey: ['insights'], predicate: (query) => query.queryKey[2] === id })
+      queryClient.setQueriesData<Repository[]>({ queryKey: queryKeys.repositories },
+        (repos) => repos?.filter((repo) => repo.repository_id !== id))
       void queryClient.invalidateQueries({ queryKey: queryKeys.repositories })
     },
   })

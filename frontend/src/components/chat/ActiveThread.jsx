@@ -126,7 +126,7 @@ export const ActiveThread = ({ messages = [] }) => {
         if (isUser) {
           return (
             <div key={idx} className="flex justify-end">
-              <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl bg-[var(--panel-3)] border border-[var(--border-strong)] px-4 py-2.5 text-sm text-[var(--text)] leading-relaxed">
+              <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl glass px-4 py-2.5 text-sm text-[var(--text)] leading-relaxed">
                 {msg.content}
               </div>
             </div>
@@ -149,17 +149,17 @@ export const ActiveThread = ({ messages = [] }) => {
             <div className="flex items-center gap-2 pt-2 opacity-0 group-hover:opacity-100 transition-opacity">
               <button
                 onClick={() => handleCopy(msg.content, idx)}
-                className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition-all py-1 px-2 rounded-lg hover:bg-white/[0.08] border border-transparent hover:border-white/10 cursor-pointer"
+                className="flex items-center gap-1.5 text-xs text-[var(--text-3)] hover:text-[var(--text)] transition-all py-1 px-2 rounded-lg hover:bg-[var(--glass-inset)] border border-transparent hover:border-[var(--border)] cursor-pointer"
                 title="Copy response text"
               >
                 {copiedIndex === idx ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[11px] text-emerald-400">Copied</span>
+                    <Check className="w-3.5 h-3.5 text-[var(--success)]" />
+                    <span className="text-[11px] text-[var(--success)]">Copied</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-zinc-400" />
+                    <Copy className="w-3.5 h-3.5 text-[var(--text-3)]" />
                     <span className="text-[11px]">Copy response</span>
                   </>
                 )}
@@ -174,10 +174,10 @@ export const ActiveThread = ({ messages = [] }) => {
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition-all py-1 px-2 rounded-lg hover:bg-white/[0.08] border border-transparent hover:border-white/10 cursor-pointer"
+                className="flex items-center gap-1.5 text-xs text-[var(--text-3)] hover:text-[var(--text)] transition-all py-1 px-2 rounded-lg hover:bg-[var(--glass-inset)] border border-transparent hover:border-[var(--border)] cursor-pointer"
                 title="Export response as Markdown"
               >
-                <Download className="w-3.5 h-3.5 text-zinc-400" />
+                <Download className="w-3.5 h-3.5 text-[var(--text-3)]" />
                 <span className="text-[11px]">Export .md</span>
               </button>
             </div>

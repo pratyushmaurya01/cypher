@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated
 
 import jwt
@@ -12,6 +13,8 @@ from sqlalchemy.orm import Session
 from cypher.core.security import decode_access_token
 from cypher.db.models import RepositoryMetadata, User
 from cypher.db.session import get_db
+
+logger = logging.getLogger(__name__)
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="/api/v1/auth/login",
@@ -74,10 +77,7 @@ def get_current_user_optional(
     """
     if not token:
         return None
-    try:
-        return get_current_user(token, db)
-    except HTTPException:
-        return None
+    return get_current_user(token, db)
 
 
 def verify_repository_access(
@@ -103,6 +103,8 @@ def verify_repository_access(
         )
 
     if repo.owner_id != current_user.id:
+        logger.warning("Repository access denied repository_id=%r actor_id=%d owner_id=%d",
+                       repository_id, current_user.id, repo.owner_id)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this repository.",
@@ -153,6 +155,8 @@ def check_graph_access(
                 headers={"WWW-Authenticate": "Bearer"},
             )
         if repo.owner_id != current_user.id:
+            logger.warning("Graph access denied repository_id=%r actor_id=%d owner_id=%d",
+                           repository_id, current_user.id, repo.owner_id)
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have access to this repository.",

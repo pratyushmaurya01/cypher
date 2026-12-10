@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
-  Network,
   Route,
   FolderGit2,
   Code2,
@@ -22,7 +21,28 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { GraphCanvas, classifyEntity } from '../components/GraphCanvas';
+
+function classifyEntity(ent) {
+  const rawKind = (
+    ent.kind ||
+    ent.type ||
+    ent.entity_type ||
+    ent.label ||
+    (Array.isArray(ent.labels) ? ent.labels.join(' ') : '')
+  ).toLowerCase();
+
+  if (rawKind.includes('class')) return 'class';
+  if (rawKind.includes('func') || rawKind.includes('method')) return 'function';
+  if (rawKind.includes('route') || rawKind.includes('endpoint')) return 'route';
+  if (rawKind.includes('mod') || rawKind.includes('file')) return 'module';
+
+  // Heuristic fallback by name if Neo4j label wasn't returned
+  const name = ent.name || ent.qualified_name || '';
+  if (name.endsWith('.py')) return 'module';
+  if (name && /^[A-Z]/.test(name) && !name.includes('.')) return 'class';
+  if (name && (name.includes('(') || /^[a-z_]/.test(name))) return 'function';
+  return 'module';
+}
 
 export function DashboardPage({ onGoHome }) {
   const { user, logout } = useAuth();
@@ -41,13 +61,8 @@ export function DashboardPage({ onGoHome }) {
   const [routes, setRoutes] = useState([]);
   const [circularDeps, setCircularDeps] = useState([]);
   const [deadCode, setDeadCode] = useState([]);
-  const [selectedNode, setSelectedNode] = useState(null);
-  const [inspectorTab, setInspectorTab] = useState('plain'); // 'plain' | 'details' | 'source' | 'related'
   const [audienceMode, setAudienceMode] = useState('non-tech'); // 'non-tech' | 'dev'
   const [chatPersona, setChatPersona] = useState('non-tech'); // 'non-tech' | 'senior'
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [nodeSource, setNodeSource] = useState('');
-  const [loadingGraph, setLoadingGraph] = useState(false);
 
   // Global search
   const [searchQuery, setSearchQuery] = useState('');
@@ -134,7 +149,6 @@ export function DashboardPage({ onGoHome }) {
 
   const loadGraphData = async () => {
     if (!repoId) return;
-    setLoadingGraph(true);
     setError('');
     try {
       const [ov, ent, rt, cd, dc] = await Promise.allSettled([
@@ -162,8 +176,6 @@ export function DashboardPage({ onGoHome }) {
       if (dc.status === 'fulfilled') setDeadCode(Array.isArray(dc.value) ? dc.value : dc.value?.candidates || []);
     } catch (err) {
       setError(err.message || 'Failed to load graph');
-    } finally {
-      setLoadingGraph(false);
     }
   };
 
@@ -178,20 +190,6 @@ export function DashboardPage({ onGoHome }) {
       openFile(files[0]);
     }
   }, [activeNav, files]);
-
-  const handleSelectNode = async (node) => {
-    setSelectedNode(node);
-    setNodeSource('');
-    const filePath = node?.raw?.file_path || node?.raw?.path;
-    if (repoId && filePath) {
-      try {
-        const res = await api.getFileContent(repoId, filePath);
-        setNodeSource(typeof res === 'string' ? res : res?.content || '');
-      } catch {
-        setNodeSource('');
-      }
-    }
-  };
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -260,18 +258,6 @@ export function DashboardPage({ onGoHome }) {
         callers: callers.status === 'fulfilled' ? callers.value : [],
         callees: callees.status === 'fulfilled' ? callees.value : [],
       });
-      setSelectedNode({
-        id: 'search',
-        type: 'function',
-        label: searchQuery.trim(),
-        sub: 'Symbol Lookup',
-        raw: {
-          name: searchQuery.trim(),
-          callers: callers.status === 'fulfilled' ? callers.value : [],
-          callees: callees.status === 'fulfilled' ? callees.value : [],
-        },
-      });
-      setInspectorTab('related');
     } catch (err) {
       setError(err.message);
     }
@@ -515,123 +501,11 @@ export function DashboardPage({ onGoHome }) {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-                <div className="xl:col-span-2 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm font-semibold">
-                      <Network className="w-4 h-4 text-indigo-400" />
-                      Architecture & Knowledge Graph
-                    </div>
-                    <button
-                      type="button"
-                      onClick={loadGraphData}
-                      disabled={loadingGraph}
-                      className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border border-slate-800 hover:bg-slate-900"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${loadingGraph ? 'animate-spin' : ''}`} />
-                      Refresh
-                    </button>
-                  </div>
-
-                  <GraphCanvas
-                    repoName={selectedRepo?.name || repoId}
-                    entities={entities}
-                    routes={routes}
-                    deadCode={deadCode}
-                    selectedNode={selectedNode}
-                    onSelectNode={handleSelectNode}
-                  />
-                </div>
-
-                {/* RIGHT INSPECTOR PANEL */}
-                <div className="rounded-xl border border-slate-800 bg-[#080c17] p-4 flex flex-col h-[466px]">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-                    <div className="font-semibold text-sm truncate">
-                      {selectedNode ? selectedNode.label : 'Node Inspector'}
-                    </div>
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
-                      {selectedNode?.sub || 'Click a node'}
-                    </span>
-                  </div>
-
-                  <div className="flex gap-3 border-b border-slate-800 text-xs mt-2">
-                    {[
-                      { id: 'plain', label: 'Plain-English' },
-                      { id: 'details', label: 'Details' },
-                      { id: 'source', label: 'Source' },
-                      { id: 'related', label: 'Related' },
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setInspectorTab(t.id)}
-                        className={`pb-2 font-medium border-b-2 ${
-                          inspectorTab === t.id
-                            ? 'border-indigo-500 text-indigo-400'
-                            : 'border-transparent text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex-1 overflow-auto pt-3 text-xs">
-                    {!selectedNode ? (
-                      <p className="text-slate-400">
-                        Click any node in the Knowledge Graph or search a symbol above to inspect its plain-English role, details, source code, and relationships.
-                      </p>
-                    ) : inspectorTab === 'plain' ? (
-                      <div className="space-y-3 text-slate-300 leading-relaxed">
-                        <p>
-                          <strong>{selectedNode.label}</strong> is a <strong>{selectedNode.sub}</strong> in{' '}
-                          <span className="font-mono text-indigo-300">
-                            {selectedNode.raw?.file_path || selectedRepo?.name || 'this repository'}
-                          </span>
-                          .
-                        </p>
-                        {selectedNode.raw?.docstring && (
-                          <div className="rounded-lg border border-slate-800 bg-[#050811] p-2.5 text-slate-300">
-                            {selectedNode.raw.docstring}
-                          </div>
-                        )}
-                        {selectedNode.raw?.is_dead_code && (
-                          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-rose-300">
-                            Flagged as a Dead Code Candidate (no incoming calls detected).
-                          </div>
-                        )}
-                      </div>
-                    ) : inspectorTab === 'details' ? (
-                      <pre className="text-slate-300 whitespace-pre-wrap font-mono">
-                        {JSON.stringify(selectedNode.raw, null, 2)}
-                      </pre>
-                    ) : inspectorTab === 'source' ? (
-                      <div className="space-y-2">
-                        {nodeSource && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(nodeSource);
-                              setCopiedCode(true);
-                              setTimeout(() => setCopiedCode(false), 1500);
-                            }}
-                            className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200"
-                          >
-                            {copiedCode ? 'Copied!' : 'Copy Code'}
-                          </button>
-                        )}
-                        <pre className="text-slate-300 whitespace-pre font-mono">
-                          {nodeSource || 'No source preview available for this node.'}
-                        </pre>
-                      </div>
-                    ) : (
-                      <pre className="text-slate-300 whitespace-pre-wrap font-mono">
-                        {JSON.stringify(symbolResult || selectedNode.raw, null, 2)}
-                      </pre>
-                    )}
-                  </div>
-                </div>
-              </div>
+              {symbolResult && (
+                <pre className="rounded-lg border border-slate-800 p-3 text-xs text-slate-300 whitespace-pre-wrap">
+                  {JSON.stringify(symbolResult, null, 2)}
+                </pre>
+              )}
 
               {/* BOTTOM OVERVIEW & INSIGHTS */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -13,6 +13,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Plug,
   Sun,
   Trash2,
   UploadCloud,
@@ -81,7 +82,8 @@ function SidebarContent({
   const { repositories, selectedRepositoryId, setSelectedRepositoryId, requestUpload } = useWorkspace()
   const { toast } = useToast()
   const deleteRepo = useDeleteRepository()
-  const [expandedRepoId, setExpandedRepoId] = useState<string | null>(selectedRepositoryId)
+  const [expandedSelection, setExpandedRepoId] = useState<string | null | undefined>(undefined)
+  const expandedRepoId = expandedSelection === undefined ? selectedRepositoryId : expandedSelection
   const [repoToDelete, setRepoToDelete] = useState<{ id: string; name: string } | null>(null)
   const [subChatsByRepo, setSubChatsByRepo] = useState<Record<string, Array<{ id: number; title: string }>>>({})
   const [activeSubChatId, setActiveSubChatId] = useState<number | null>(() => {
@@ -106,10 +108,10 @@ function SidebarContent({
   }, [])
 
   useEffect(() => {
-    if (expandedRepoId) {
+    if (expandedRepoId && repositories.some((repo) => repo.repository_id === expandedRepoId)) {
       void fetchSessions(expandedRepoId)
     }
-  }, [expandedRepoId, fetchSessions])
+  }, [expandedRepoId, fetchSessions, repositories])
 
   const selectChatSession = (repoId: string, chatId: number | null) => {
     setActiveSubChatId(chatId)
@@ -421,7 +423,15 @@ function SidebarContent({
                         className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-[var(--text-2)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)] cursor-pointer"
                       >
                         <Network className="h-3.5 w-3.5 text-[var(--accent-2)]" />
-                        <span>Visualize this repo</span>
+                        <span>Repository architecture</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectRepo(repo.repository_id, '/app/connect-ai')}
+                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-[var(--text-2)] transition-colors hover:bg-[var(--panel-3)] hover:text-[var(--text)] cursor-pointer"
+                      >
+                        <Plug className="h-3.5 w-3.5 text-[var(--accent-2)]" />
+                        <span>Connect AI</span>
                       </button>
                       <button
                         type="button"
@@ -521,7 +531,7 @@ export function Sidebar({
     <>
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 hidden border-r border-[var(--border)] bg-[var(--panel)]/80 backdrop-blur-xl transition-[width] duration-200 lg:block',
+          'fixed inset-y-0 left-0 z-40 hidden border-r border-[var(--border)] glass-chrome transition-[width] duration-200 lg:block',
           collapsed ? 'w-[68px]' : 'w-[252px]',
         )}
       >
@@ -531,11 +541,11 @@ export function Sidebar({
       {mobileOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-sm"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="animate-fade-in absolute inset-y-0 left-0 w-[280px] border-r border-[var(--border-strong)] bg-[var(--panel)] shadow-2xl">
+          <aside className="animate-fade-in absolute inset-y-0 left-0 w-[280px] border-r border-[var(--border-strong)] glass-chrome shadow-2xl">
             <SidebarContent collapsed={false} onNavigate={onCloseMobile} mobile />
           </aside>
         </div>

@@ -23,7 +23,7 @@ export function StatCard({
 }) {
   const tones = {
     accent: 'text-[var(--accent)] bg-[var(--accent-glow-soft)] border-[var(--border-accent)]',
-    electric: 'text-[var(--accent-2)] bg-[rgba(77,159,255,0.1)] border-[rgba(77,159,255,0.28)]',
+    electric: 'text-[var(--accent-2)] bg-[var(--accent-glow-soft)] border-[var(--border-accent)]',
     success: 'text-[var(--success)] bg-[color-mix(in_srgb,var(--success)_10%,transparent)] border-[color-mix(in_srgb,var(--success)_28%,transparent)]',
     warning: 'text-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] border-[color-mix(in_srgb,var(--warning)_28%,transparent)]',
     danger: 'text-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] border-[color-mix(in_srgb,var(--danger)_28%,transparent)]',

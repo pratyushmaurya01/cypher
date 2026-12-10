@@ -133,35 +133,6 @@ RETURN total_modules,
        coalesce(r.files_count, 0) AS total_files
 """
 
-GRAPH_NODES_QUERY = """
-MATCH (n:Entity {repository_id: $repository_id})
-WHERE n:Module OR n:Class OR n:Function OR n:ExternalDependency
-RETURN n.id AS id,
-       coalesce(n.name, '') AS name,
-       coalesce(n.qualified_name, '') AS qualified_name,
-       [lbl IN labels(n) WHERE lbl IN ['Module', 'Class', 'Function', 'ExternalDependency']][0] AS kind,
-       n.file_path AS file_path,
-       n.line AS line,
-       n.end_line AS end_line,
-       coalesce(n.is_external, false) AS is_external,
-       coalesce(n.is_method, false) AS is_method,
-       coalesce(n.docstring, '') AS docstring
-ORDER BY kind, qualified_name
-LIMIT $limit
-"""
-
-GRAPH_EDGES_QUERY = """
-MATCH (a:Entity {repository_id: $repository_id})-[r]->(b:Entity {repository_id: $repository_id})
-WHERE type(r) IN ['CALLS', 'IMPORTS', 'INHERITS', 'INSTANTIATES', 'ROUTES_TO', 'DEFINES', 'DEFINES_METHOD']
-RETURN r.id AS id,
-       a.id AS source,
-       b.id AS target,
-       type(r) AS type,
-       properties(r) AS properties
-ORDER BY type
-LIMIT $limit
-"""
-
 MODULE_IMPORT_CYCLES_QUERY = """
 MATCH (a:Module {repository_id: $repository_id})-[r:IMPORTS]->(b:Module {repository_id: $repository_id})
 WHERE a.id <> b.id
@@ -390,29 +361,6 @@ def get_repository_overview(
         REPOSITORY_OVERVIEW_QUERY, {"repository_id": repository_id}
     )
     return res[0] if res else {}
-
-
-def get_graph_visualization(
-    client: Neo4jClient,
-    repository_id: str,
-    *,
-    node_limit: int = 1200,
-    edge_limit: int = 4000,
-) -> dict[str, Any]:
-    """Return nodes and edges for the interactive knowledge graph.
-
-    The limits are applied independently. Callers should treat the result as a
-    bounded, read-only projection of the graph rather than a full export.
-    """
-    nodes = client.execute_query(
-        GRAPH_NODES_QUERY,
-        {"repository_id": repository_id, "limit": node_limit},
-    )
-    edges = client.execute_query(
-        GRAPH_EDGES_QUERY,
-        {"repository_id": repository_id, "limit": edge_limit},
-    )
-    return {"nodes": nodes, "edges": edges}
 
 
 def find_module_import_edges(

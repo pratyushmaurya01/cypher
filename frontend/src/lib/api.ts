@@ -1,20 +1,15 @@
 import axios, { AxiosError } from 'axios'
+import { apiUrl, expireAuthToken, getAuthToken, setAuthToken } from '@/config/api'
 import type {
   AnalysisReport,
   AnalysisResponse,
   ChatResponse,
-  CircularDependencies,
   ClassHierarchy,
   CodeRange,
   EntityDetail,
   EntityItem,
   FileContent,
-  FileDependencies,
-  FunctionCaller,
-  FunctionDependency,
-  GraphVisualization,
   HealthResponse,
-  ModuleDependencies,
   OpenApiSpec,
   Repository,
   RepositoryFilesResponse,
@@ -27,25 +22,14 @@ import type {
   User,
 } from '@/types'
 
-export const TOKEN_KEY = 'cypher.access_token'
-const RAW_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1'
-export const API_BASE_URL = RAW_BASE.replace(/\/$/, '')
+export const API_BASE_URL = apiUrl('/api/v1')
 
 export function getToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_KEY)
-  } catch {
-    return null
-  }
+  return getAuthToken() || null
 }
 
 export function setToken(token: string | null) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
-  } catch {
-    /* storage unavailable */
-  }
+  setAuthToken(token)
 }
 
 export const http = axios.create({
@@ -66,13 +50,18 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
-    if (error.response?.status === 401 && getToken()) {
-      setToken(null)
-      window.dispatchEvent(new CustomEvent('cypher:unauthorized'))
+    const authorization = error.config?.headers.get('Authorization')
+    if (error.response?.status === 401 && typeof authorization === 'string' && authorization.startsWith('Bearer ')) {
+      expireAuthToken(authorization.slice(7))
     }
     return Promise.reject(error)
   },
 )
+
+export function shouldRetryApiRequest(failureCount: number, error: unknown): boolean {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  return failureCount < 1 && (status === undefined || status >= 500 || status === 429)
+}
 
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
@@ -238,48 +227,6 @@ export const graphApi = {
       .get<EntityDetail>(`/graph/entity/${encodeURIComponent(entityId)}`, {
         params: { repository_id: repositoryId },
       })
-      .then((r) => r.data),
-  visualization: (
-    repositoryId: string,
-    params: { node_limit?: number; edge_limit?: number } = {},
-  ) =>
-    http
-      .get<GraphVisualization>('/graph/visualization', {
-        params: { repository_id: repositoryId, ...params },
-      })
-      .then((r) => r.data),
-  circularDependencies: (repositoryId: string) =>
-    http
-      .get<CircularDependencies>('/graph/circular-dependencies', {
-        params: { repository_id: repositoryId },
-      })
-      .then((r) => r.data),
-  fileDependencies: (repositoryId: string, filePath: string) =>
-    http
-      .get<FileDependencies>('/graph/file/dependencies', {
-        params: { repository_id: repositoryId, file_path: filePath },
-      })
-      .then((r) => r.data),
-  functionDependencies: (repositoryId: string, qualifiedName: string) =>
-    http
-      .get<FunctionDependency[]>(
-        `/graph/function/${encodeURIComponent(qualifiedName)}/dependencies`,
-        { params: { repository_id: repositoryId } },
-      )
-      .then((r) => r.data),
-  functionCallers: (repositoryId: string, qualifiedName: string) =>
-    http
-      .get<FunctionCaller[]>(
-        `/graph/function/${encodeURIComponent(qualifiedName)}/callers`,
-        { params: { repository_id: repositoryId } },
-      )
-      .then((r) => r.data),
-  moduleDependencies: (repositoryId: string, moduleName: string) =>
-    http
-      .get<ModuleDependencies>(
-        `/graph/module/${encodeURIComponent(moduleName)}/dependencies`,
-        { params: { repository_id: repositoryId } },
-      )
       .then((r) => r.data),
   classHierarchy: (repositoryId: string, className: string) =>
     http

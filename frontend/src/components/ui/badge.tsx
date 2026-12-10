@@ -16,7 +16,7 @@ const tones: Record<BadgeTone, string> = {
   info:
     'border-[color-mix(in_srgb,var(--info)_28%,transparent)] bg-[color-mix(in_srgb,var(--info)_10%,transparent)] text-[var(--info)]',
   teal:
-    'border-[rgba(56,201,196,0.28)] bg-[rgba(56,201,196,0.1)] text-[#38c9c4]',
+    'border-[var(--border-strong)] bg-[var(--glass-inset)] text-[var(--info)]',
 }
 
 interface BadgeProps {

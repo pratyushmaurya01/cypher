@@ -12,20 +12,20 @@ export const ChartBlock = ({
   const totalValue = data.reduce((acc, d) => acc + (d.value || 0), 0);
 
   return (
-    <div className="my-3 rounded-xl overflow-hidden border border-white/20 bg-black/35 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(255,255,255,0.25)] p-4 transition-all">
+    <div className="my-3 rounded-xl overflow-hidden glass p-4 transition-all">
       {/* Title */}
-      <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/[0.1]">
+      <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border)]">
         <div className="flex items-center gap-2">
           {chart_type === 'pie' ? (
-            <PieIcon className="w-4 h-4 text-zinc-300" />
+            <PieIcon className="w-4 h-4 text-[var(--text-2)]" />
           ) : (
-            <BarChart3 className="w-4 h-4 text-zinc-300" />
+            <BarChart3 className="w-4 h-4 text-[var(--text-2)]" />
           )}
-          <span className="text-xs font-semibold text-white tracking-tight">
+          <span className="text-xs font-semibold text-[var(--text)] tracking-tight">
             {title || 'Metrics & Distribution'}
           </span>
         </div>
-        <span className="text-[10px] font-mono text-zinc-400 bg-white/[0.06] px-1.5 py-0.5 rounded border border-white/10">
+        <span className="text-[10px] font-mono text-[var(--text-3)] bg-[var(--glass-inset)] px-1.5 py-0.5 rounded border border-[var(--border)]">
           Total: {totalValue}
         </span>
       </div>
@@ -38,18 +38,18 @@ export const ChartBlock = ({
 
           return (
             <div key={idx} className="space-y-1">
-              <div className="flex items-center justify-between text-xs text-zinc-300">
+              <div className="flex items-center justify-between text-xs text-[var(--text-2)]">
                 <span className="font-medium truncate">{item.label}</span>
-                <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-400">
+                <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--text-3)]">
                   <span>{item.value}</span>
-                  <span className="text-zinc-500">({percentage}%)</span>
+                  <span className="text-[var(--text-4)]">({percentage}%)</span>
                 </div>
               </div>
 
               {/* Progress bar with silver gradient */}
-              <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden p-0.5 border border-white/10">
+              <div className="h-2 w-full rounded-full bg-[var(--glass-inset)] overflow-hidden p-0.5 border border-[var(--border)]">
                 <div 
-                  className="h-full rounded-full bg-gradient-to-r from-zinc-400 via-zinc-200 to-white shadow-[0_0_8px_rgba(255,255,255,0.5)] transition-all duration-500"
+                  className="h-full rounded-full metal-fill transition-all duration-500"
                   style={{ width: `${barWidthPercent}%` }}
                 />
               </div>

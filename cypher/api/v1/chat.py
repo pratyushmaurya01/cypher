@@ -17,6 +17,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from cypher.api.deps import (
+    check_graph_access,
     get_current_user,
     get_current_user_optional,
     verify_repository_access,
@@ -362,6 +363,8 @@ def chat(
     owner = current_user or _get_or_create_default_dev_user(db)
 
     # 1. Check RAG is enabled
+    if current_user is None:
+        check_graph_access(repository_id, db)
     if not settings.rag_enabled:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

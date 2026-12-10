@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import type { Repository } from '@/types'
 import { useRepositories } from '@/hooks/queries'
+import { useAuth } from './AuthContext'
 
 interface WorkspaceContextValue {
   repositories: Repository[]
@@ -19,45 +20,36 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null)
 const ACTIVE_REPO_KEY = 'cypher.activeRepository'
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const { data, isLoading, isError, error, refetch } = useRepositories()
+  const { user, loading } = useAuth()
+  const userId = user?.id
+  const storageKey = userId === undefined ? null : `${ACTIVE_REPO_KEY}.${userId}`
+  const { data, isLoading, isError, error, refetch } = useRepositories(userId)
   const repositories = useMemo(() => data ?? [], [data])
-  const [selectedRepositoryId, setSelectedId] = useState<string | null>(() => {
+  const [selection, setSelection] = useState<{ key: string; id: string } | null>(null)
+  const [openUploadSignal, setOpenUploadSignal] = useState(0)
+
+  const preferredId = useMemo(() => {
+    if (!storageKey) return null
+    if (selection?.key === storageKey) return selection.id
     try {
-      return localStorage.getItem(ACTIVE_REPO_KEY)
+      return localStorage.getItem(storageKey) ?? localStorage.getItem(ACTIVE_REPO_KEY)
     } catch {
       return null
     }
-  })
-  const [openUploadSignal, setOpenUploadSignal] = useState(0)
+  }, [selection, storageKey])
+  const selectedRepository = repositories.find((repo) => repo.repository_id === preferredId) ?? repositories[0] ?? null
+  const selectedRepositoryId = selectedRepository?.repository_id ?? null
 
-  useEffect(() => {
-    if (repositories.length === 0) {
-      if (selectedRepositoryId !== null) setSelectedId(null)
-      return
-    }
-    const exists = repositories.some((repo) => repo.repository_id === selectedRepositoryId)
-    if (!exists) {
-      setSelectedId(repositories[0].repository_id)
-    }
-  }, [repositories, selectedRepositoryId])
-
-  useEffect(() => {
+  const setSelectedRepositoryId = useCallback((id: string) => {
+    if (!storageKey) return
+    setSelection({ key: storageKey, id })
     try {
-      if (selectedRepositoryId) localStorage.setItem(ACTIVE_REPO_KEY, selectedRepositoryId)
-      else localStorage.removeItem(ACTIVE_REPO_KEY)
+      localStorage.setItem(storageKey, id)
     } catch {
       /* ignore */
     }
-  }, [selectedRepositoryId])
-
-  const setSelectedRepositoryId = useCallback((id: string) => setSelectedId(id), [])
+  }, [storageKey])
   const requestUpload = useCallback(() => setOpenUploadSignal((value) => value + 1), [])
-
-  const selectedRepository = useMemo(
-    () =>
-      repositories.find((repo) => repo.repository_id === selectedRepositoryId) ?? null,
-    [repositories, selectedRepositoryId],
-  )
 
   const value = useMemo(
     () => ({
@@ -65,7 +57,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       selectedRepository,
       selectedRepositoryId,
       setSelectedRepositoryId,
-      isLoading,
+      isLoading: loading || isLoading,
       isError,
       error: error as Error | null,
       refetch: () => {
@@ -80,6 +72,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       selectedRepositoryId,
       setSelectedRepositoryId,
       isLoading,
+      loading,
       isError,
       error,
       refetch,

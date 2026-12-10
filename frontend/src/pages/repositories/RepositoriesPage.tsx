@@ -183,7 +183,7 @@ export function RepositoriesPage() {
   const onUploaded = (result: AnalysisResponse) => {
     setSelectedRepositoryId(result.repository_id)
     toast.success('Analysis complete', `${result.name} was analyzed and added to your workspace.`)
-    navigate(`/app/repositories/${result.repository_id}`)
+    navigate('/app/map')
   }
 
   const onReanalyze = async (repo: Repository) => {

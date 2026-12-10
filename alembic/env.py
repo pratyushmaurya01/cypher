@@ -20,10 +20,10 @@ target_metadata = Base.metadata
 
 
 def get_url():
-    env_url = get_settings().normalized_database_url
-    if env_url:
-        return env_url
-    return config.get_main_option("sqlalchemy.url")
+    configured = config.get_main_option("sqlalchemy.url")
+    if configured and configured != "driver://user:pass@localhost/dbname":
+        return configured
+    return get_settings().normalized_database_url
 
 
 def run_migrations_offline() -> None:

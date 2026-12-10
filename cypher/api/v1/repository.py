@@ -32,8 +32,10 @@ from cypher.api.deps import (
 )
 from cypher.config import get_settings
 from cypher.core.security import hash_password
-from cypher.db.models import RepositoryMetadata, User
+from cypher.db.models import RepositoryMcpGrant, RepositoryMetadata, RepositorySourceOrigin, User
 from cypher.db.session import get_db
+from cypher.insights.store import get_insights_record, invalidate_cache
+from cypher.insights.repository_guide import has_javascript_source
 from cypher.schemas.repository import (
     AnalysisReport,
     AnalysisResponse,
@@ -89,6 +91,17 @@ def _get_or_create_default_dev_user(db: Session) -> User:
         db.commit()
         db.refresh(user)
     return user
+
+
+def _save_repository_insights(db: Session, repository_id: str, snapshot: Path, version: int) -> None:
+    from cypher.insights.pipeline import run_insights_pipeline
+
+    try:
+        run_insights_pipeline(snapshot, repository_id, db, version=version)
+        logger.info("Repository insights saved repository_id=%s version=%d", repository_id, version)
+    except Exception:
+        db.rollback()
+        logger.exception("Repository insights could not be saved repository_id=%s version=%d", repository_id, version)
 
 
 _SKIP_DIRS = {
@@ -262,10 +275,10 @@ async def upload_and_analyze(
                 detail=str(exc),
             )
 
-        if py_count == 0:
+        if py_count == 0 and not has_javascript_source(python_root):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="No Python files found inside the uploaded ZIP.",
+                detail="No Python files or JavaScript/TypeScript source found inside the uploaded ZIP.",
             )
 
         # Honour the optional display name from the multipart form. Without this
@@ -305,8 +318,6 @@ async def upload_and_analyze(
                 neo4j_client,
                 repository_id=repo_id,
                 clear_existing=True,
-                db=db,
-                version=next_version,
             )
 
             returned_id = result.get("repository_id")
@@ -365,7 +376,17 @@ async def upload_and_analyze(
         existing_repo.storage_path = str(snapshot_path)
         existing_repo.status = "analyzed"
         existing_repo.current_version = next_version
+    github_origin = getattr(request.state, "github_snapshot_origin", None)
+    if github_origin:
+        db.flush()
+        origin = db.get(RepositorySourceOrigin, repo_id)
+        if origin is None:
+            origin = RepositorySourceOrigin(repository_id=repo_id)
+            db.add(origin)
+        origin.version = next_version
+        origin.slug, origin.commit_sha = github_origin
     db.commit()
+    _save_repository_insights(db, repo_id, snapshot_path, next_version)
 
     # --- RAG: auto-index repository for semantic search (non-fatal) ---
     if settings.rag_enabled:
@@ -401,7 +422,8 @@ def list_my_repositories(
     current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
 ) -> List[RepositoryListItem]:
     """Retrieve all repositories owned by the currently authenticated user (or fallback dev user)."""
-    settings = get_settings()
+    if current_user is None and not get_settings().effective_allow_anonymous_dev:
+        raise HTTPException(status_code=401, detail="Authentication required.", headers={"WWW-Authenticate": "Bearer"})
     owner = current_user or _get_or_create_default_dev_user(db)
     
     repos = (
@@ -541,6 +563,7 @@ def reanalyze_repository(
     repo.status = "analyzed"
     db.commit()
     db.refresh(repo)
+    _save_repository_insights(db, repository_id, snapshot_dir, repo.current_version)
 
     if settings.rag_enabled:
         try:
@@ -774,21 +797,41 @@ def delete_repository(
     current_user: Annotated[User | None, Depends(get_current_user_optional)] = None,
 ) -> dict[str, Any]:
     """Atomically remove a repository across PostgreSQL, Neo4j, and filesystem storage."""
+    if current_user is None and not get_settings().effective_allow_anonymous_dev:
+        raise HTTPException(status_code=401, detail="Authentication required.", headers={"WWW-Authenticate": "Bearer"})
     owner = current_user or _get_or_create_default_dev_user(db)
     repo = verify_repository_access(repository_id, owner, db)
     owner_id = repo.owner_id
 
-    # 1. Neo4j graph removal
-    neo4j_client = getattr(request.app.state, "neo4j_client", None)
-    if neo4j_client is not None:
-        try:
-            from cypher.graph.queries import delete_repository_graph
-            delete_repository_graph(neo4j_client, repository_id)
-            logger.info("Deleted Neo4j graph nodes for repository '%s'", repository_id)
-        except Exception as exc:
-            logger.error("Failed to delete Neo4j graph for repository '%s': %s", repository_id, exc)
+    # Keep the registry row until graph and snapshot cleanup succeed so the owner can retry.
+    neo4j_client = _get_neo4j_client(request)
+    from cypher.graph.queries import delete_repository_graph
+    from cypher.services.source_code_service import SourceCodeService
 
-    # 2. PostgreSQL / SQLite cascade removal (repo + chat sessions/messages)
+    storage_root = SourceCodeService().storage_dir.resolve()
+    owner_root = (storage_root / str(owner_id)).resolve()
+    repo_base = (owner_root / repository_id).resolve()
+    if not owner_root.is_relative_to(storage_root) or not repo_base.is_relative_to(owner_root) or repo_base == owner_root:
+        raise HTTPException(status_code=500, detail="Invalid repository snapshot path.")
+    try:
+        delete_repository_graph(neo4j_client, repository_id)
+    except Exception as exc:
+        logger.exception("Repository graph cleanup failed repository_id=%s", repository_id)
+        raise HTTPException(status_code=503, detail="Graph cleanup failed. Retry deletion when Neo4j is available.") from exc
+    if repo_base.exists():
+        import shutil
+        try:
+            shutil.rmtree(repo_base)
+        except OSError as exc:
+            logger.exception("Repository snapshot cleanup failed repository_id=%s", repository_id)
+            raise HTTPException(status_code=500, detail="Snapshot cleanup failed. Retry deletion after files are available.") from exc
+
+    # PostgreSQL / SQLite removal (repository, insights and chat).
+    db.query(RepositoryMcpGrant).filter_by(repository_id=repository_id).delete()
+    origin = db.get(RepositorySourceOrigin, repository_id)
+    if origin is not None:
+        db.delete(origin)
+        db.flush()
     from cypher.db.models import ChatSession
     for chat_session in (
         db.query(ChatSession)
@@ -796,20 +839,16 @@ def delete_repository(
         .all()
     ):
         db.delete(chat_session)
+    insights = get_insights_record(db, repository_id)
+    if insights is not None:
+        db.delete(insights)
+        db.flush()
     db.delete(repo)
     db.commit()
+    invalidate_cache(repository_id)
     logger.info("Deleted database record for repository '%s'", repository_id)
 
-    # 3. Disk snapshot storage removal
-    from cypher.services.source_code_service import SourceCodeService
-    source_service = SourceCodeService()
-    repo_base = (source_service.storage_dir / str(owner_id) / str(repository_id)).resolve()
-    if repo_base.exists():
-        import shutil
-        shutil.rmtree(repo_base, ignore_errors=True)
-        logger.info("Deleted filesystem snapshot storage at '%s'", repo_base)
-
-    # 4. ChromaDB vector index removal (non-fatal)
+    # ChromaDB vector index removal (non-fatal).
     try:
         from cypher.services.rag_service import RAGService
         RAGService().delete_index(repository_id)
@@ -823,7 +862,7 @@ def delete_repository(
     return {
         "status": "deleted",
         "repository_id": repository_id,
-        "message": f"Repository '{repository_id}' and all associated graph and snapshot data deleted successfully.",
+        "message": f"Repository '{repository_id}' and its graph and snapshot were deleted.",
     }
 
 
@@ -841,9 +880,14 @@ async def upload_github_repo(
 ) -> AnalysisResponse:
     """Download a public GitHub repository as a ZIP archive and run upload_and_analyze."""
     import re
+    from urllib.parse import quote
     import httpx
 
-    github_url = (payload.get("github_url") or "").strip()
+    settings = get_settings()
+    if current_user is None and not settings.effective_allow_anonymous_dev:
+        raise HTTPException(401, detail="Authentication required.", headers={"WWW-Authenticate": "Bearer"})
+    raw_url = payload.get("github_url")
+    github_url = raw_url.strip() if isinstance(raw_url, str) else ""
     match = re.match(
         r"^https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git|/.*)?$",
         github_url,
@@ -854,24 +898,40 @@ async def upload_github_repo(
             detail="Invalid GitHub repository URL. Expected format: https://github.com/owner/repo",
         )
 
-    owner_name, repo_name = match.group(1), match.group(2)
-    zip_bytes = None
+    owner_name, repo_name = match.groups()
+    slug = owner_name + "/" + repo_name
+    if len(slug) > 200 or any(part in {".", ".."} for part in (owner_name, repo_name)):
+        raise HTTPException(422, detail="Invalid GitHub repository path.")
 
-    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
-        for branch in ("main", "master"):
-            archive_url = f"https://github.com/{owner_name}/{repo_name}/archive/refs/heads/{branch}.zip"
-            resp = await client.get(archive_url)
-            if resp.status_code == 200:
-                zip_bytes = resp.content
-                break
+    github_api = f"https://api.github.com/repos/{slug}"
+    zip_buffer = io.BytesIO()
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+            metadata = await client.get(github_api)
+            if metadata.status_code == 404:
+                raise HTTPException(404, detail=f"Public GitHub repository '{slug}' was not found.")
+            metadata.raise_for_status()
+            branch = metadata.json().get("default_branch")
+            if not isinstance(branch, str) or not branch:
+                raise HTTPException(422, detail="GitHub did not return a default branch.")
+            commit = await client.get(f"{github_api}/commits/{quote(branch, safe='')}")
+            commit.raise_for_status()
+            sha = commit.json().get("sha")
+            if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+                raise HTTPException(502, detail="GitHub did not return an immutable commit.")
+            async with client.stream("GET", f"https://codeload.github.com/{slug}/zip/{sha}") as archive:
+                archive.raise_for_status()
+                async for chunk in archive.aiter_bytes():
+                    if zip_buffer.tell() + len(chunk) > settings.max_upload_bytes:
+                        raise HTTPException(413, detail="GitHub archive exceeds the upload size limit.")
+                    zip_buffer.write(chunk)
+    except (httpx.HTTPError, ValueError, AttributeError) as exc:
+        logger.warning("GitHub archive import failed for %s: %s", slug, type(exc).__name__)
+        raise HTTPException(502, detail="GitHub archive could not be downloaded. Retry or upload a ZIP.") from exc
 
-    if not zip_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Could not download '{owner_name}/{repo_name}' (checked main and master branches).",
-        )
-
-    fake_file = UploadFile(filename=f"{repo_name}.zip", file=io.BytesIO(zip_bytes))
+    request.state.github_snapshot_origin = (slug, sha)
+    zip_buffer.seek(0)
+    fake_file = UploadFile(filename=f"{repo_name}.zip", file=zip_buffer)
     return await upload_and_analyze(
         request=request,
         file=fake_file,

@@ -144,3 +144,32 @@ class RepositoryInsights(Base):
     summaries: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     content_hashes: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     generated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RepositorySourceOrigin(Base):
+    """Immutable GitHub source reference for the active snapshot version."""
+
+    __tablename__ = "repository_source_origins"
+
+    repository_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("repository_metadata.repository_id", ondelete="CASCADE"), primary_key=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    slug: Mapped[str] = mapped_column(String(200), nullable=False)
+    commit_sha: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class RepositoryMcpGrant(Base):
+    """A revocable, expiring credential restricted to a single repository."""
+
+    __tablename__ = "repository_mcp_grants"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    repository_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("repository_metadata.repository_id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    owner_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    token_digest: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

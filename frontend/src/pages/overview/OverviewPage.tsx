@@ -29,7 +29,7 @@ export function OverviewPage() {
       setSelectedRepositoryId(res.repository_id)
       localStorage.setItem('cypher_active_repo_id', res.repository_id)
       toast({ title: 'Repository imported & analyzed', variant: 'success' })
-      navigate('/app/chat')
+      navigate('/app/map')
     } catch (err) {
       toast({
         title: 'Import failed',
@@ -51,7 +51,7 @@ export function OverviewPage() {
       setSelectedRepositoryId(res.repository_id)
       localStorage.setItem('cypher_active_repo_id', res.repository_id)
       toast({ title: `${file.name} uploaded & analyzed`, variant: 'success' })
-      navigate('/app/chat')
+      navigate('/app/map')
     } catch (err) {
       toast({
         title: 'Upload failed',

@@ -11,11 +11,12 @@ import { ThemeProvider } from './contexts/ThemeContext'
 import { AuthProvider } from './contexts/AuthContext'
 import { WorkspaceProvider } from './contexts/WorkspaceContext'
 import { ToastProvider } from './contexts/ToastContext'
+import { shouldRetryApiRequest } from './lib/api'
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: shouldRetryApiRequest,
       refetchOnWindowFocus: false,
       staleTime: 20_000,
     },
