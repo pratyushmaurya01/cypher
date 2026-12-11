@@ -1,4 +1,6 @@
-const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const rawBaseUrl = import.meta.env.DEV
+  ? ''
+  : (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 export const API_BASE_URL = rawBaseUrl.replace(/\/api\/v1$/, '');
 
 export const TOKEN_KEY = 'cypher.access_token';
